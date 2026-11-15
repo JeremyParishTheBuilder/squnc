@@ -5,20 +5,15 @@ import { DatabaseSchema } from "./DatabaseSchema.js";
 export class SchemaBuilder {
   readonly schema = new DatabaseSchema();
 
-  observeDiscoveryResults(
-    discoveryResults: DiscoveryResults,
-    nodeType: string,
-  ): void {
+  observeDiscoveryResults(discoveryResults: DiscoveryResults): void {
     for (const result of discoveryResults.getAll()) {
-      if (result.nodeType !== nodeType) continue;
-
       const value = result.value;
 
       if (value === null || typeof value !== "object" || Array.isArray(value)) {
         continue;
       }
 
-      this.observeObject(nodeType, value);
+      this.observeObject(result.nodeType, value);
     }
   }
 

@@ -1,0 +1,60 @@
+import { EngineRegistry } from "../../engine/EngineRegistry.js";
+import type { PostgresInputBatch } from "../../input/PostgresInputBatch.js";
+import { col, and, or } from "../../ast/dsl.js";
+import { ValidationEngine } from "../../validation/ValidationEngine.js";
+import { ValidationRuleset } from "../../validation/ValidationRuleset.js";
+
+export const chainRegistry_ValidationRuleset = (sql: PostgresInputBatch) => {
+  return ValidationRuleset.create({
+    name: "Chain Registry Validation",
+  })
+    .withRule({
+      name: "ChainName Uniqueness",
+      description: "Each chain_name must be unique",
+      statements: [
+        sql
+          .alterTable("Chains")
+          .addConstraint("ChainNameUnique")
+          .unique(["ChainDirectory.ChainDirectoryName"])
+          .asConstraintStatement(),
+      ],
+    })
+    .withRule({
+      name: "ChainName Consistency",
+      description: "Chain Name must be consistent throughout associated files",
+      statements: [
+        sql
+          .alterTable("Chains")
+          .addConstraint("ChainDirectoryNameMatchesChainFile")
+          .check(
+            and(
+              or(
+                col("ChainFile.ChainName").isNotNull(),
+                col("ChainFile.ChainName").eq(
+                  col("ChainDirectory.ChainDirectoryName"),
+                ),
+              ),
+              or(
+                col("AssetlistFile.ChainName").isNull(),
+                col("AssetlistFile.ChainName").eq(
+                  col("ChainDirectory.ChainDirectoryName"),
+                ),
+              ),
+            ),
+          )
+          .asConstraintStatement(),
+      ],
+    });
+};
+
+export function runValidation(engineName?: string, databaseName?: string) {
+  const report = ValidationEngine.validate({
+    engine: EngineRegistry.getInstance().engine(engineName),
+    databaseName: databaseName ?? "Cosmos Chain Registry",
+    ruleset: chainRegistry_ValidationRuleset,
+  });
+
+  console.log(`${report.failedRules.length} validation rules failed`);
+
+  console.log(JSON.stringify(report, null, 2));
+}

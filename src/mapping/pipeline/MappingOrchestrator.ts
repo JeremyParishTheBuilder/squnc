@@ -57,11 +57,7 @@ export class MappingOrchestrator {
     });
   }
 
-  buildBusinessDatabase(
-    engine: Engine,
-    databaseName: string,
-    nodeType = "chainFile",
-  ): string {
+  buildBusinessDatabase(engine: Engine, databaseName: string): string {
     if (!this._discoveryResults) {
       throw new Error(
         "Discovery must run before building the business database.",
@@ -70,14 +66,13 @@ export class MappingOrchestrator {
 
     const schemaBuilder = new SchemaBuilder();
 
-    schemaBuilder.observeDiscoveryResults(this._discoveryResults, nodeType);
+    schemaBuilder.observeDiscoveryResults(this._discoveryResults);
 
     engine.withTransaction(() => {
       const updatedDatabases = new DatabaseBuilder(
         databaseName,
         schemaBuilder.schema,
         this._discoveryResults!,
-        nodeType,
       ).build(engine.transactionDatabases);
 
       engine.install(updatedDatabases);

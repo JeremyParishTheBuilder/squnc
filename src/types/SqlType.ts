@@ -296,3 +296,78 @@ export function canBeIndexed(type: SqlType): boolean {
       return false;
   }
 }
+
+export function mergeSqlTypes(typeA: SqlType, typeB: SqlType): SqlType {
+  // Identical types need no reconciliation.
+  if (isSameType(typeA, typeB)) {
+    return typeA;
+  }
+
+  // // Integer + decimal => decimal.
+  if (typeA.kind === "integer" && typeB.kind === "decimal") {
+    return mergeDecimals(typeB, decimal());
+  }
+  if (typeA.kind === "decimal" && typeB.kind === "integer") {
+    return mergeDecimals(typeA, decimal());
+  }
+
+  // Decimal + decimal => widened decimal.
+  if (typeA.kind === "decimal" && typeB.kind === "decimal") {
+    return mergeDecimals(typeA, typeB);
+  }
+
+  // Varchar + varchar => longest required length.
+  if (typeA.kind === "varchar" && typeB.kind === "varchar") {
+    if (typeA.length === undefined || typeB.length === undefined) {
+      return varchar();
+    }
+
+    return varchar(Math.max(typeA.length, typeB.length));
+  }
+
+  // Timestamp + timestamp => greatest precision.
+  if (typeA.kind === "timestamp" && typeB.kind === "timestamp") {
+    if (typeA.precision === undefined || typeB.precision === undefined) {
+      return timestamp();
+    }
+
+    return timestamp(Math.max(typeA.precision, typeB.precision));
+  }
+
+  // For remaining types, retain whichever type
+  // can accommodate the other.
+  if (isAssignable(typeA, typeB)) {
+    return typeB;
+  }
+
+  if (isAssignable(typeB, typeA)) {
+    return typeA;
+  }
+
+  throw new Error(
+    `Incompatible types during schema inference: ` +
+      `${JSON.stringify(typeA)}, ${JSON.stringify(typeB)}`,
+  );
+}
+
+function mergeDecimals(typeA: DecimalType, typeB: DecimalType): DecimalType {
+  // Without complete precision and scale information,
+  // we cannot safely calculate a widened decimal.
+  if (
+    typeA.precision === undefined ||
+    typeA.scale === undefined ||
+    typeB.precision === undefined ||
+    typeB.scale === undefined
+  ) {
+    return decimal();
+  }
+
+  const scale = Math.max(typeA.scale, typeB.scale);
+
+  const integerDigits = Math.max(
+    typeA.precision - typeA.scale,
+    typeB.precision - typeB.scale,
+  );
+
+  return decimal(integerDigits + scale, scale);
+}

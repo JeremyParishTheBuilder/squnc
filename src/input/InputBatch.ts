@@ -52,6 +52,7 @@ import {
   CreateIndexBuilder,
   type IndexColumnArg,
 } from "../statements/ddl/CreateIndexBuilder.js";
+import { DropTableBuilder } from "../statements/ddl/DropTableStatement.js";
 
 export abstract class InputBatch {
   private currentBuilder: StatementBuilder | null = null;
@@ -62,6 +63,7 @@ export abstract class InputBatch {
     "rollback",
     "createDatabase",
     "createTable",
+    "dropTable",
     "alterTable",
     "useDatabase",
     "insertInto",
@@ -159,6 +161,16 @@ export abstract class InputBatch {
       constraintList,
     );
 
+    return this;
+  }
+
+  protected dropTable(
+    nameOrNames: string | string[],
+    fragment: string = "DROP TABLE",
+  ) {
+    this.assertAllowed("dropTable", fragment);
+
+    this.currentBuilder = new DropTableBuilder(nameOrNames);
     return this;
   }
 

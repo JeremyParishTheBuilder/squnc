@@ -1,5 +1,5 @@
 import {
-  isSameType,
+  mergeSqlTypes,
   sqlTypeFromValue,
   type SqlType,
 } from "../../types/SqlType.js";
@@ -29,9 +29,7 @@ export class ColumnSchema {
       return;
     }
 
-    if (!isSameType(this.type, observed)) {
-      throw new Error(`Column '${this.name}' has inconsistent observed types.`);
-    }
+    this.type = mergeSqlTypes(this.type, observed);
   }
 
   requireType(): SqlType {

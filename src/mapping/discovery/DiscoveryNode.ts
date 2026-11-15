@@ -67,7 +67,10 @@ export class DiscoveryNode {
       const sourceMetadata = metadataFromSource(candidate);
       const position = structuralPositionFrom(candidate);
 
-      let current: DiscoveryValue = candidate;
+      let current: DiscoveryValue =
+        isStructuredProperty(candidate) || isStructuredElement(candidate)
+          ? candidate.value
+          : candidate;
       let payload: DiscoveryPayload = payloadFromValue(candidate);
       let processing: ProcessingMetadata | undefined;
 

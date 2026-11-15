@@ -9,6 +9,7 @@ import { bindAlterTable } from "./alterTable.js";
 import { bindUpdateSet } from "./updateSet.js";
 import { bindDeleteFrom } from "./deleteFrom.js";
 import { bindQuery } from "./query.js";
+import { bindDropTable } from "./dropTable.js";
 
 export class SemanticAnalyzer {
   constructor(public readonly ctx: ExecutionContext) {}
@@ -23,6 +24,9 @@ export class SemanticAnalyzer {
 
       case "alter_table":
         return { kind: "actions", actions: bindAlterTable(this, stmt) };
+
+      case "drop_table":
+        return { kind: "actions", actions: bindDropTable(this, stmt) };
 
       case "insert_into":
         return { kind: "actions", actions: bindInsertInto(this, stmt) };

@@ -67,6 +67,10 @@ export class PostgresInputBatch extends InputBatch implements PublicInputBatch {
     return super.alterTable(table);
   }
 
+  dropTable(nameOrNames: string | string[]) {
+    return super.dropTable(nameOrNames);
+  }
+
   addConstraint(name: string) {
     return super.addConstraint(name);
   }

@@ -14,6 +14,7 @@ import type { RightJoinStatement } from "./dql/join/RightJoinStatement.js";
 import type { LeftJoinStatement } from "./dql/join/LeftJoinStatement.js";
 import type { FullJoinStatement } from "./dql/join/FullJoinStatement.js";
 import type { RollbackStatement } from "./session/RollbackStatement.js";
+import type { DropTableStatement } from "./ddl/DropTableStatement.js";
 
 export interface BaseStatement {
   readonly kind: StatementKind;
@@ -27,6 +28,7 @@ export type StatementKind =
   | "use_database"
   | "create_table"
   | "alter_table"
+  | "drop_table"
   | "insert_into"
   | "update_set"
   | "delete_from"
@@ -45,6 +47,7 @@ export type Statement =
   | CreateDatabaseStatement
   | UseDatabaseStatement
   | CreateTableStatement
+  | DropTableStatement
   | AlterTableStatement
   | InsertIntoStatement
   | UpdateSetStatement

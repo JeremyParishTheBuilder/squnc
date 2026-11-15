@@ -58,6 +58,10 @@ export class MySqlInputBatch extends InputBatch implements PublicInputBatch {
     return super.createTable(table, columnList, constraintList);
   }
 
+  dropTable(nameOrNames: string | string[]) {
+    return super.dropTable(nameOrNames);
+  }
+
   as(input: string | InputBatch) {
     return super.as(input);
   }

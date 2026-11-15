@@ -69,6 +69,10 @@ export class SqlServerInputBatch
     return super.alterTable(table);
   }
 
+  dropTable(nameOrNames: string | string[]) {
+    return super.dropTable(nameOrNames);
+  }
+
   addColumn(columnOrList: InlineColumnSpec | InlineColumnSpec[]) {
     return super.addColumn(columnOrList);
   }
