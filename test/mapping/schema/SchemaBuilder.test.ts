@@ -88,7 +88,7 @@ describe("SchemaBuilder", () => {
       builder.observeObject("chainFile", {
         chain_id: 123,
       });
-    }).toThrow(/inconsistent observed types/i);
+    }).toThrow(/Incompatible types/i);
   });
 
   describe("DiscoveryResults", () => {
@@ -121,7 +121,7 @@ describe("SchemaBuilder", () => {
       );
 
       const builder = new SchemaBuilder();
-      builder.observeDiscoveryResults(discoveryResults, "chainFile");
+      builder.observeDiscoveryResults(discoveryResults);
 
       const table = builder.schema.tables.get("chainFile");
       expect(table).toBeDefined();
@@ -139,7 +139,7 @@ describe("SchemaBuilder", () => {
       const discoveryResults = discoveryRoot.discover();
 
       const builder = new SchemaBuilder();
-      builder.observeDiscoveryResults(discoveryResults, "chainFile");
+      builder.observeDiscoveryResults(discoveryResults);
 
       const table = builder.schema.tables.get("chainFile");
 

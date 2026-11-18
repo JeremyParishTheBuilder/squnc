@@ -1,7 +1,7 @@
-export type TabularExpressionKind = "table" | "query" | "join" | "discovery";
+export type TabularExpressionKind = "table" | "query" | "join";
 
 export interface TabularExpressionProjection {
-  readonly kind: "tabularProjection";
+  readonly kind: "tabularProjection" | "tableProjection";
   readonly source: TabularExpressionNode;
   readonly alias?: string;
 }

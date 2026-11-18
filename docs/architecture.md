@@ -172,6 +172,16 @@ SQL query builders support composition through nested query expressions. Nested 
 
 `UNION ALL` is exposed as a fluent query operation, and `INSERT ... SELECT` accepts a query as its source.
 
+### UPDATE ... FROM
+
+`UPDATE ... FROM` combines relational query planning with mutation of an existing table.
+
+Semantic analysis binds the target table and source relation into a shared scope. The source can be a table or a joined relation, and assignment expressions can reference columns from both the target and source.
+
+The WHERE predicate determines which combined rows participate in the update. Execution applies the resulting assignments to the corresponding target rows.
+
+The current implementation rejects updates where multiple source rows match the same target row, avoiding ambiguous assignment values.
+
 ## Validation
 
 Validation is separate from relational storage and structural integrity.

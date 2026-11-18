@@ -10,6 +10,8 @@ import { DEFAULT } from "../dialect/keywords.js";
 import type { UpdateAssignment } from "../types/UpdateAssignment.js";
 import { RelationScope } from "./relation/RelationScope.js";
 import { relationBindingFromTable } from "./relation/RelationBinding.js";
+import { bindTabularExpression } from "./relation/bindTabularExpression.js";
+import type { PlanNode } from "../evaluation/plan/PlanNode.js";
 
 export function bindUpdateSet(
   semantic: SemanticAnalyzer,
@@ -20,12 +22,23 @@ export function bindUpdateSet(
   const ctx = semantic.ctx;
 
   const database = semantic.ctx.requireDatabase();
-  const dbName = database.name;
+  const table = database.tables.requireByName(stmt.table.source.name);
 
-  const tableName: string = stmt.table;
-  const table = database.tables.requireByName(tableName);
+  const targetBinding = {
+    ...relationBindingFromTable(table),
+    name: stmt.table.alias ?? table.name,
+  };
 
-  const scope = new RelationScope([relationBindingFromTable(table)]);
+  const fromSourceBinding = stmt.source
+    ? bindTabularExpression(semantic, stmt.source)
+    : undefined;
+
+  const relationBindings = [
+    targetBinding,
+    ...(fromSourceBinding?.relations ?? []),
+  ];
+
+  const scope = new RelationScope(relationBindings);
 
   const updateMap = new Map<ColumnId, UpdateAssignment>();
   const columnsSeen = new Set<ColumnId>();
@@ -72,12 +85,22 @@ export function bindUpdateSet(
     );
   }
 
+  const fromSource: PlanNode | undefined = fromSourceBinding
+    ? fromSourceBinding.plan.root
+    : undefined;
+
   const whereClause = stmt.where
     ? bindPredicate(resolvePredicate(stmt.where, scope), scope)
     : undefined;
 
   stmtActions.push(
-    new UpdateRowsAction(dbName, tableName, updateMap, whereClause),
+    new UpdateRowsAction(
+      database.name,
+      table.name,
+      updateMap,
+      fromSource,
+      whereClause,
+    ),
   );
 
   return stmtActions;

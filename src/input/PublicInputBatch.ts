@@ -1,4 +1,4 @@
-import type { TableReferenceNode } from "../ast/tabular/TableReferenceNode.js";
+import type { TableReferenceInput } from "../ast/tabular/TableReferenceNode.js";
 import type { QueryResult } from "../evaluation/QueryResult.js";
 import type { InlineColumnSpec } from "../relational/Column.js";
 import type { ConstraintSpec } from "../relational/Constraint.js";
@@ -15,10 +15,7 @@ export interface PublicInputBatch {
     columnList?: InlineColumnSpec[],
     constraintList?: ConstraintSpec[],
   ): PublicInputBatch;
-  insertInto(
-    table: string | TableReferenceNode,
-    columns?: string[],
-  ): PublicInputBatch;
+  insertInto(table: TableReferenceInput, columns?: string[]): PublicInputBatch;
   values(data: InsertValuesInput[][]): PublicInputBatch;
   execute(): QueryResult | void;
 }

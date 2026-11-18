@@ -15,7 +15,7 @@ export function bindDeleteFrom(
   const database = semantic.ctx.requireDatabase();
   const dbName = database.name;
 
-  const tableName: string = stmt.table;
+  const tableName: string = stmt.table.source.name;
   const table = database.tables.requireByName(tableName);
 
   const scope = new RelationScope([relationBindingFromTable(table)]);

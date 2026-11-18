@@ -122,6 +122,7 @@ The current inference behavior includes:
 - Representing scalar array elements through a `value` column.
 - Tracking nullable columns when properties are absent or null.
 - Creating child-table definitions even when observed arrays are empty.
+- Combining compatible observed scalar types into a common SQL type where possible, such as integer and decimal observations producing a decimal column.
 
 Incompatible scalar types cause inference to fail. A column whose observations are exclusively null cannot have its type inferred and also causes failure.
 
@@ -161,7 +162,7 @@ Import is defined by an `ImportRuleset`, which contains an ordered sequence of `
 
 The ruleset factory receives the configured `InputBatch`, allowing statements to be constructed using the appropriate SQL API.
 
-An import can create tables, select and transform discovery data, and insert resulting rows. Import rulesets can also perform custom transformations against an existing inferred business database.
+An import can create tables, select and transform discovery data, and insert resulting rows. Import rulesets can also perform custom transformations against an existing inferred business database, including updates using values from other tables or joined source relations through `UPDATE ... FROM`.
 
 Import does not perform Discovery or schema inference itself. It consumes discovery data made available through the relational staging interface.
 

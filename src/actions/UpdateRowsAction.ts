@@ -1,19 +1,24 @@
 import { type Action } from "./Action.js";
 import { type Databases } from "../relational/Databases.js";
 import { type ColumnId } from "../relational/Column.js";
-import { type RowView } from "../relational/RowView.js";
 import { type Predicate } from "../evaluation/predicate/Predicate.js";
 import { FilterNode } from "../evaluation/plan/FilterNode.js";
 import { TableScanNode } from "../evaluation/plan/TableScanNode.js";
 import { type PlanNode } from "../evaluation/plan/PlanNode.js";
 import type { UpdateAssignment } from "../types/UpdateAssignment.js";
+import {
+  toUpdateRowViews,
+  UpdateCrossJoinPlanNode,
+  type UpdateCrossJoinRowView,
+} from "../evaluation/plan/UpdateCrossJoinPlanNode.js";
 
 export class UpdateRowsAction implements Action {
   constructor(
     private dbName: string,
     private tableName: string,
     private assignments: Map<ColumnId, UpdateAssignment>,
-    private predicate?: Predicate,
+    private fromSource?: PlanNode,
+    private whereClause?: Predicate,
   ) {}
 
   apply(databases: Databases) {
@@ -21,13 +26,23 @@ export class UpdateRowsAction implements Action {
 
     const table = db.tables.requireByName(this.tableName);
 
-    let node: PlanNode = new TableScanNode(table);
+    const tablePlanNode: TableScanNode = new TableScanNode(table);
 
-    if (this.predicate) {
-      node = new FilterNode(this.predicate, node);
+    let node: PlanNode = tablePlanNode;
+
+    if (this.fromSource) {
+      node = new UpdateCrossJoinPlanNode(node, this.fromSource);
     }
 
-    const affectedRows: IterableIterator<RowView> = node.execute();
+    if (this.whereClause) {
+      node = new FilterNode(this.whereClause, node);
+    }
+
+    const affectedRows = this.fromSource
+      ? toUpdateRowViews(
+          node.execute() as IterableIterator<UpdateCrossJoinRowView>,
+        )
+      : node.execute();
 
     const updatedDatabase = db.resolveAndUpdateRows(
       this.tableName,

@@ -77,40 +77,6 @@ export class DatabaseBuilder {
       database = database.updateTable(table);
     }
 
-    ///*** */
-    // Materialize rows from the already-discovered payloads.
-    const allResults = this.discoveryResults.getAll();
-
-    const nodeTypeCounts = new Map<string, number>();
-
-    for (const result of allResults) {
-      nodeTypeCounts.set(
-        result.nodeType,
-        (nodeTypeCounts.get(result.nodeType) ?? 0) + 1,
-      );
-    }
-
-    console.log("Discovery result counts:", [...nodeTypeCounts.entries()]);
-
-    for (const nodeType of ["assetlistFile", "assetsArrayNode", "asset"]) {
-      const matchingResults = allResults.filter(
-        (result) => result.nodeType === nodeType,
-      );
-
-      console.log(`Results for ${nodeType}:`, matchingResults.length);
-
-      for (const result of matchingResults.slice(0, 2)) {
-        console.log({
-          nodeType: result.nodeType,
-          value: result.value,
-          identity: result.identity,
-          parentResultId: result.parentResultId,
-          captures: result.captures,
-        });
-      }
-    }
-    //*** */
-
     // Materialize rows from the already-discovered payloads.
     const rowsByTable = new Map<string, RowValues[]>();
 

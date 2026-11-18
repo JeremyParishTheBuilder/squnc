@@ -37,7 +37,7 @@ import {
 } from "../statements/dql/TabularExpressionReferencer.js";
 import { JoinBuilder } from "../statements/dql/join/JoinStatement.js";
 import type { QueryProjection } from "../ast/query/QueryProjection.js";
-import type { TableReferenceNode } from "../ast/tabular/TableReferenceNode.js";
+import type { TableReferenceInput } from "../ast/tabular/TableReferenceNode.js";
 import { RollbackBuilder } from "../statements/session/RollbackStatement.js";
 import { ForeignKeyBuilder } from "../statements/ddl/ForeignKeyBuilder.js";
 import { AddConstraintBuilder } from "../statements/ddl/AddConstraintBuilder.js";
@@ -178,7 +178,11 @@ export abstract class InputBatch {
     this.assertAllowed("as", fragment);
 
     if (typeof input === "string") {
-      if (!(this.currentBuilder instanceof TabularExpressionReferencer)) {
+      if (
+        this.currentBuilder === null ||
+        !("as" in this.currentBuilder) ||
+        typeof this.currentBuilder.as !== "function"
+      ) {
         throw new Error(`Cannot use '${fragment}' as a tabular alias here`);
       }
 
@@ -197,7 +201,7 @@ export abstract class InputBatch {
   }
 
   protected insertInto(
-    table: string | TableReferenceNode,
+    table: TableReferenceInput,
     columns: string[],
     fragment: string = "INSERT INTO",
   ) {
@@ -242,7 +246,7 @@ export abstract class InputBatch {
     return this;
   }
 
-  protected update(table: string, fragment: string = "UPDATE") {
+  protected update(table: TableReferenceInput, fragment: string = "UPDATE") {
     this.assertAllowed("update", fragment);
     this.currentBuilder = new UpdateSetBuilder(table);
     return this;
@@ -257,7 +261,10 @@ export abstract class InputBatch {
     return this;
   }
 
-  protected deleteFrom(table: string, fragment: string = "DELETE FROM") {
+  protected deleteFrom(
+    table: TableReferenceInput,
+    fragment: string = "DELETE FROM",
+  ) {
     this.assertAllowed("deleteFrom", fragment);
     this.currentBuilder = new DeleteFromBuilder(table);
     return this;
@@ -400,8 +407,6 @@ export abstract class InputBatch {
 
     if (this.currentBuilder instanceof AlterTableBuilder) {
       this.currentBuilder = this.currentBuilder.dropIndex(name);
-      //} else if (this.currentBuilder === undefined) {
-      //  this.currentBuilder = new DropIndexBuilder(name);  // TODO
     } else {
       throw new Error(`Cannot call '${fragment}' outside of AlterTable`);
     }
@@ -621,13 +626,17 @@ export abstract class InputBatch {
     fragment: string = "FROM",
   ) {
     this.assertAllowed("from", fragment);
-    if (!(this.currentBuilder instanceof SelectBuilder)) {
-      throw new Error(`Cannot call '${fragment}' outside of Select`);
+    if (this.currentBuilder instanceof SelectBuilder) {
+      const source = isInputBatch(input) ? input.asQueryStatement() : input;
+      this.currentBuilder = this.currentBuilder.from(source);
+      return this;
+    } else if (this.currentBuilder instanceof UpdateSetBuilder) {
+      const source = isInputBatch(input) ? input.asQueryStatement() : input;
+      this.currentBuilder = this.currentBuilder.from(source);
+    } else {
+      throw new Error(`Cannot call '${fragment}' with current builder`);
     }
 
-    const source = isInputBatch(input) ? input.asQueryStatement() : input;
-
-    this.currentBuilder = this.currentBuilder.from(source);
     return this;
   }
 

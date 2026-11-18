@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createTestPostgresSql } from '../utils/engineHelpers.ts';
-import { case_, col } from '../../src/ast/dsl.ts';
-import { SQL_DECIMAL, SQL_VARCHAR } from '../../src/types/SqlType.ts';
+import { case_, col, table } from '../../src/ast/dsl.ts';
+import { SQL_DECIMAL, SQL_INTEGER, SQL_VARCHAR } from '../../src/types/SqlType.ts';
 import { createTableTestSpec } from '../utils/buildSchema.ts';
 
 describe("Integration::update", () => {
@@ -768,5 +768,483 @@ describe("Integration::update", () => {
         })
         .execute();
     }).toThrow();
+  });
+
+  it("updates using values from a FROM table", () => {
+    const sql = createTestPostgresSql();
+
+    sql.createDatabase("DB1").execute();
+    sql.useDatabase("DB1").execute();
+
+    sql.createTable(...createTableTestSpec("Users", {
+      Id: {
+        type: SQL_DECIMAL,
+        nullable: false,
+        primaryKey: true,
+      },
+      Name: {
+        type: SQL_VARCHAR,
+        nullable: false,
+      },
+    })).execute();
+
+    sql.createTable(...createTableTestSpec("Profiles", {
+      UserId: {
+        type: SQL_DECIMAL,
+        nullable: false,
+      },
+      DisplayName: {
+        type: SQL_VARCHAR,
+        nullable: false,
+      },
+    })).execute();
+
+    sql
+      .insertInto("Users", ["Id", "Name"])
+      .values([
+        [1, "Alice"],
+        [2, "Bob"],
+      ])
+      .execute();
+
+    sql
+      .insertInto("Profiles", ["UserId", "DisplayName"])
+      .values([
+        [1, "Alice Updated"],
+        [2, "Bob Updated"],
+      ])
+      .execute();
+
+    sql
+      .update("Users")
+      .set({
+        Name: col("Profiles.DisplayName"),
+      })
+      .from("Profiles")
+      .where(
+        col("Users.Id").eq(col("Profiles.UserId"))
+      )
+      .execute();
+
+    const results = sql
+      .select("*")
+      .from("Users")
+      .execute();
+
+    expect(results!.rows).toEqual([
+      { index: 0, values: [1, "Alice Updated"] },
+      { index: 1, values: [2, "Bob Updated"] },
+    ]);
+  });
+
+  it("updates only target rows matching the FROM predicate", () => {
+    const sql = createTestPostgresSql();
+
+    sql.createDatabase("DB1").execute();
+    sql.useDatabase("DB1").execute();
+
+    sql.createTable(...createTableTestSpec("Users", {
+      Id: {
+        type: SQL_DECIMAL,
+        nullable: false,
+        primaryKey: true,
+      },
+      Name: {
+        type: SQL_VARCHAR,
+        nullable: false,
+      },
+    })).execute();
+
+    sql.createTable(...createTableTestSpec("Profiles", {
+      UserId: {
+        type: SQL_DECIMAL,
+        nullable: false,
+      },
+      DisplayName: {
+        type: SQL_VARCHAR,
+        nullable: false,
+      },
+    })).execute();
+
+    sql
+      .insertInto("Users", ["Id", "Name"])
+      .values([
+        [1, "Alice"],
+        [2, "Bob"],
+        [3, "Charlie"],
+      ])
+      .execute();
+
+    sql
+      .insertInto("Profiles", ["UserId", "DisplayName"])
+      .values([
+        [1, "Alice Updated"],
+        [3, "Charlie Updated"],
+      ])
+      .execute();
+
+    sql
+      .update("Users")
+      .set({
+        Name: col("Profiles.DisplayName"),
+      })
+      .from("Profiles")
+      .where(
+        col("Users.Id").eq(col("Profiles.UserId"))
+      )
+      .execute();
+
+    const results = sql
+      .select("*")
+      .from("Users")
+      .execute();
+
+    expect(results!.rows).toEqual([
+      { index: 0, values: [1, "Alice Updated"] },
+      { index: 1, values: [2, "Bob"] },
+      { index: 2, values: [3, "Charlie Updated"] },
+    ]);
+  });
+
+  it("updates using aliases for target and FROM tables", () => {
+    const sql = createTestPostgresSql();
+
+    sql.createDatabase("DB1").execute();
+    sql.useDatabase("DB1").execute();
+
+    sql.createTable(...createTableTestSpec("Users", {
+      Id: {
+        type: SQL_DECIMAL,
+        nullable: false,
+        primaryKey: true,
+      },
+      Name: {
+        type: SQL_VARCHAR,
+        nullable: false,
+      },
+    })).execute();
+
+    sql.createTable(...createTableTestSpec("Profiles", {
+      UserId: {
+        type: SQL_DECIMAL,
+        nullable: false,
+      },
+      DisplayName: {
+        type: SQL_VARCHAR,
+        nullable: false,
+      },
+    })).execute();
+
+    sql
+      .insertInto("Users", ["Id", "Name"])
+      .values([[1, "Alice"]])
+      .execute();
+
+    sql
+      .insertInto("Profiles", ["UserId", "DisplayName"])
+      .values([[1, "Alice Updated"]])
+      .execute();
+
+    sql
+      .update(table("Users").as("u"))
+      .set({
+        Name: col("p.DisplayName"),
+      })
+      .from(table("Profiles").as("p"))
+      .where(
+        col("u.Id").eq(col("p.UserId"))
+      )
+      .execute();
+
+    const results = sql
+      .select("*")
+      .from("Users")
+      .execute();
+
+    expect(results!.rows).toEqual([
+      { index: 0, values: [1, "Alice Updated"] },
+    ]);
+  });
+
+  it("does not update rows when no FROM rows match", () => {
+    const sql = createTestPostgresSql();
+
+    sql.createDatabase("DB1").execute();
+    sql.useDatabase("DB1").execute();
+
+    sql.createTable(...createTableTestSpec("Users", {
+      Id: {
+        type: SQL_DECIMAL,
+        nullable: false,
+        primaryKey: true,
+      },
+      Name: {
+        type: SQL_VARCHAR,
+        nullable: false,
+      },
+    })).execute();
+
+    sql.createTable(...createTableTestSpec("Profiles", {
+      UserId: {
+        type: SQL_DECIMAL,
+        nullable: false,
+      },
+      DisplayName: {
+        type: SQL_VARCHAR,
+        nullable: false,
+      },
+    })).execute();
+
+    sql
+      .insertInto("Users", ["Id", "Name"])
+      .values([[1, "Alice"]])
+      .execute();
+
+    sql
+      .insertInto("Profiles", ["UserId", "DisplayName"])
+      .values([[2, "Bob Updated"]])
+      .execute();
+
+    sql
+      .update("Users")
+      .set({
+        Name: col("Profiles.DisplayName"),
+      })
+      .from("Profiles")
+      .where(
+        col("Users.Id").eq(col("Profiles.UserId"))
+      )
+      .execute();
+
+    const results = sql
+      .select("*")
+      .from("Users")
+      .execute();
+
+    expect(results!.rows).toEqual([
+      { index: 0, values: [1, "Alice"] },
+    ]);
+  });
+
+  it("rejects updates when multiple FROM rows match the same target row, the target table remains unchanged", () => {
+    const sql = createTestPostgresSql();
+
+    sql.createDatabase("DB1").execute();
+    sql.useDatabase("DB1").execute();
+
+    sql.createTable(...createTableTestSpec("Users", {
+      Id: {
+        type: SQL_DECIMAL,
+        nullable: false,
+        primaryKey: true,
+      },
+      Name: {
+        type: SQL_VARCHAR,
+        nullable: false,
+      },
+    })).execute();
+
+    sql.createTable(...createTableTestSpec("Profiles", {
+      UserId: {
+        type: SQL_DECIMAL,
+        nullable: false,
+      },
+      DisplayName: {
+        type: SQL_VARCHAR,
+        nullable: false,
+      },
+    })).execute();
+
+    sql
+      .insertInto("Users", ["Id", "Name"])
+      .values([[1, "Alice"]])
+      .execute();
+
+    sql
+      .insertInto("Profiles", ["UserId", "DisplayName"])
+      .values([
+        [1, "Alice One"],
+        [1, "Alice Two"],
+      ])
+      .execute();
+
+    expect(() => {
+      sql
+        .update("Users")
+        .set({
+          Name: col("Profiles.DisplayName"),
+        })
+        .from("Profiles")
+        .where(
+          col("Users.Id").eq(col("Profiles.UserId"))
+        )
+        .execute();
+    }).toThrow();
+
+    const results = sql
+      .select("*")
+      .from("Users")
+      .execute();
+
+    expect(results!.rows.map(row => row.values)).toEqual([
+      [1, "Alice"],
+    ]);
+  });
+
+  it("UPDATE consumes a joined relation rather than only a single table", () => {
+    const sql = createTestPostgresSql();
+
+    sql.createDatabase("DB1").execute();
+    sql.useDatabase("DB1").execute();
+
+    sql.createTable(...createTableTestSpec("Users", {
+      Id: {
+        type: SQL_INTEGER,
+        nullable: false,
+        primaryKey: true,
+      },
+      Name: {
+        type: SQL_VARCHAR,
+        nullable: false,
+      },
+    })).execute();
+
+    sql.createTable(...createTableTestSpec("Profiles", {
+      UserId: {
+        type: SQL_INTEGER,
+        nullable: false,
+      },
+      SettingId: {
+        type: SQL_INTEGER,
+        nullable: false,
+      },
+    })).execute();
+
+    sql.createTable(...createTableTestSpec("Settings", {
+      Id: {
+        type: SQL_INTEGER,
+        nullable: false,
+      },
+      DisplayName: {
+        type: SQL_VARCHAR,
+        nullable: false,
+      },
+    })).execute();
+
+    sql
+      .insertInto("Users", ["Id", "Name"])
+      .values([
+        [1, "Alice"],
+        [2, "Bob"],
+      ])
+      .execute();
+
+    sql
+      .insertInto("Profiles", ["UserId", "SettingId"])
+      .values([
+        [1, 2],
+        [2, 1],
+      ])
+      .execute();
+
+    sql
+      .insertInto("Settings", ["Id", "DisplayName"])
+      .values([
+        [1, "Bob One"],
+        [2, "Alice Two"],
+      ])
+      .execute();
+
+    sql
+      .update(table("Users").as("u"))
+      .set({
+        Name: col("s.DisplayName"),
+      })
+      .from(table("Profiles").as("p"))
+      .innerJoin(table("Settings").as("s"))
+      .on(col("p.SettingId").eq(col("s.Id")))
+      .where(col("u.Id").eq(col("p.UserId")))
+      .execute();
+
+    const results = sql.select("*")
+      .from("Users")
+      .fetch();
+
+    expect(
+      results.rows.map(r => r.values)
+    ).toEqual([
+      [1, "Alice Two"],
+      [2, "Bob One"],
+    ]);
+  });
+
+  it("supports aliases for the UPDATE target and FROM source", () => {
+    const sql = createTestPostgresSql();
+
+    sql.createDatabase("DB1").execute();
+    sql.useDatabase("DB1").execute();
+
+    sql.createTable(...createTableTestSpec("Users", {
+      Id: {
+        type: SQL_DECIMAL,
+        nullable: false,
+        primaryKey: true,
+      },
+      Name: {
+        type: SQL_VARCHAR,
+        nullable: false,
+      },
+    })).execute();
+
+    sql.createTable(...createTableTestSpec("Profiles", {
+      UserId: {
+        type: SQL_DECIMAL,
+        nullable: false,
+      },
+      DisplayName: {
+        type: SQL_VARCHAR,
+        nullable: false,
+      },
+    })).execute();
+
+    sql
+      .insertInto("Users", ["Id", "Name"])
+      .values([
+        [1, "Alice"],
+        [2, "Bob"]
+      ])
+      .execute();
+
+    sql
+      .insertInto("Profiles", ["UserId", "DisplayName"])
+      .values([
+        [1, "Alice One"],
+        [2, "Bob Two"],
+      ])
+      .execute();
+
+    sql
+      .update("Users")
+      .as("u")
+      .set({
+        Name: col("p.DisplayName"),
+      })
+      .from("Profiles")
+      .as("p")
+      .where(
+        col("u.Id").eq(col("p.UserId"))
+      )
+      .execute();
+
+    const results = sql.select("*")
+      .from("Users")
+      .fetch();
+
+    expect(
+      results.rows.map(r => r.values)
+    ).toEqual([
+      [1, "Alice One"],
+      [2, "Bob Two"],
+    ]);
   });
 });

@@ -42,9 +42,17 @@ export const chainRegistry_Mapping = () => {
     console.log(table.name);
   }
 
+  // const assets = sql
+  //   .select("*")
+  //   .from("asset")
+  //   .where(col("base").eq("uatom"))
+  //   .fetch();
+  // console.log(assets!.columns);
+  // console.log(assets!.rows.map((r) => r.values));
+
   const assets = sql
     .select("*")
-    .from("asset")
+    .from("assetlistFile__assets")
     .where(col("base").eq("uatom"))
     .fetch();
   console.log(assets!.columns);

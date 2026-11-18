@@ -1,4 +1,4 @@
-import { json_value, property } from "../../ast/dsl.js";
+import { and, col, json_value, property, table } from "../../ast/dsl.js";
 import { EngineRegistry } from "../../engine/EngineRegistry.js";
 import type { PostgresInputBatch } from "../../input/PostgresInputBatch.js";
 import type { InlineColumnSpec } from "../../relational/Column.js";
@@ -43,11 +43,33 @@ export const chainRegistry_ImportRuleset = (sql: PostgresInputBatch) => {
           .asStatement(),
       ],
     })
+
     .withInstruction({
-      name: "Delete assetlistFile__assets table",
+      name: "Add chain name to assets",
       description:
-        "Remove duplicate inferred assets table, since an explicit DiscoveryNode brings assets",
-      statements: [sql.dropTable("assetlistFile__assets").asStatement()],
+        "Assets will need to be able to reference their chain name for multiple validation rules",
+      statements: [
+        sql
+          .alterTable("assetlistFile__assets")
+          .addColumn({
+            name: "ChainName",
+            type: SQL_VARCHAR,
+            nullable: true,
+          }) // currently using column spec, not a builder (for now, at least)
+          .asStatement(),
+
+        sql
+          .update(table("assetlistFile__assets").as("A"))
+          .set({ ChainName: col("af.chain_name") })
+          .from(table("assetlistFile").as("af"))
+          .where(
+            and(
+              col("af.identity").eq(col("A.parentIdentity")),
+              col("A.parentNodeType").eq("assetlistFile"),
+            ),
+          )
+          .asStatement(),
+      ],
     });
 };
 

@@ -7,7 +7,7 @@ import type { UpdateInput } from "../types/UpdateInput.js";
 import type { InsertValuesInput } from "../types/InsertSource.js";
 import type { QueryProjection } from "../ast/query/QueryProjection.js";
 import type { TabularExpressionInput } from "../statements/dql/TabularExpressionReferencer.js";
-import type { TableReferenceNode } from "../ast/tabular/TableReferenceNode.js";
+import type { TableReferenceInput } from "../ast/tabular/TableReferenceNode.js";
 import type { PublicInputBatch } from "./PublicInputBatch.js";
 import type { SqlType } from "../types/SqlType.js";
 import type { ColumnValue } from "../types/ColumnValue.js";
@@ -151,7 +151,7 @@ export class MySqlInputBatch extends InputBatch implements PublicInputBatch {
     return super.check(predicate);
   }
 
-  insertInto(table: string | TableReferenceNode, columns: string[] = []) {
+  insertInto(table: TableReferenceInput, columns: string[] = []) {
     return super.insertInto(table, columns);
   }
 
@@ -163,7 +163,7 @@ export class MySqlInputBatch extends InputBatch implements PublicInputBatch {
     return super.defaultValues();
   }
 
-  update(table: string) {
+  update(table: TableReferenceInput) {
     return super.update(table);
   }
 
@@ -171,7 +171,7 @@ export class MySqlInputBatch extends InputBatch implements PublicInputBatch {
     return super.set(data);
   }
 
-  deleteFrom(table: string) {
+  deleteFrom(table: TableReferenceInput) {
     return super.deleteFrom(table);
   }
 

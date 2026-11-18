@@ -316,8 +316,6 @@ describe("ImportEngine::import", () => {
 
     const result = sql.select("*").from("Chains").execute();
 
-    console.log(result!.rows);
-
     expect(result!).toBeDefined();
     expect(result!.rows).toHaveLength(0);
   });

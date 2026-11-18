@@ -24,7 +24,7 @@ import { RelationScope } from "./RelationScope.js";
 import type { PlanNode } from "../../evaluation/plan/PlanNode.js";
 import type { Predicate } from "../../evaluation/predicate/Predicate.js";
 import type { RowView } from "../../relational/RowView.js";
-import { InnerJoinPlanNode } from "../../evaluation/plan/join/InnerJoinNode.js";
+import { InnerJoinPlanNode } from "../../evaluation/plan/join/InnerJoinPlanNode.js";
 
 export function bindTabularExpression(
   semantic: SemanticAnalyzer,
@@ -84,8 +84,6 @@ function bindQueryReference(
 ): BoundRelation {
   const queryNode = source.source;
   assertQueryReferenceNode(queryNode);
-
-  // const bindingKind = getBindingKind(source);;
 
   const plan = bindQuery(semantic, queryNode.query);
 

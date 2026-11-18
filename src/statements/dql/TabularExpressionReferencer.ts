@@ -1,5 +1,8 @@
 import { QueryReferenceNode } from "../../ast/tabular/QueryReferenceNode.js";
-import { TableReferenceNode } from "../../ast/tabular/TableReferenceNode.js";
+import {
+  TableReferenceNode,
+  type TableReferenceProjection,
+} from "../../ast/tabular/TableReferenceNode.js";
 import {
   TabularExpressionNode,
   type TabularExpressionProjection,
@@ -137,4 +140,24 @@ export function asTabularExpressionProjection(
     kind: "tabularProjection",
     source: new QueryReferenceNode(source),
   };
+}
+
+export function asTableReferenceProjection(
+  source: string | TableReferenceNode | TableReferenceProjection,
+): TableReferenceProjection {
+  if (typeof source === "string") {
+    return {
+      kind: "tabularProjection",
+      source: new TableReferenceNode(source),
+    };
+  }
+
+  if (source instanceof TableReferenceNode) {
+    return {
+      kind: "tabularProjection",
+      source,
+    };
+  }
+
+  return source;
 }

@@ -103,11 +103,13 @@ function requireRelationBinding(
   );
 
   if (candidateRelations.length < 1) {
-    throw new Error(`No relation binding matches given relation name`);
+    throw new Error(
+      `No relation binding matches given relation name: ${relationName}`,
+    );
   }
 
   if (candidateRelations.length > 1) {
-    throw new Error(`Relation binding name is ambiguous`);
+    throw new Error(`Relation binding name ${relationName} is ambiguous`);
   }
 
   return candidateRelations[0];
@@ -165,7 +167,7 @@ function requireColumnFromRelation(
   );
 
   if (candidateColumns.length < 1) {
-    throw new Error(`No column matches given column name`);
+    throw new Error(`No column matches given column name: ${columnName}`);
   }
 
   if (candidateColumns.length > 1) {

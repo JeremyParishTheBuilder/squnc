@@ -5,46 +5,62 @@ import { ValidationEngine } from "../../validation/ValidationEngine.js";
 import { ValidationRuleset } from "../../validation/ValidationRuleset.js";
 
 export const chainRegistry_ValidationRuleset = (sql: PostgresInputBatch) => {
-  return ValidationRuleset.create({
-    name: "Chain Registry Validation",
-  })
-    .withRule({
-      name: "ChainName Uniqueness",
-      description: "Each chain_name must be unique",
-      statements: [
-        sql
-          .alterTable("Chains")
-          .addConstraint("ChainNameUnique")
-          .unique(["ChainDirectory.ChainDirectoryName"])
-          .asConstraintStatement(),
-      ],
+  return (
+    ValidationRuleset.create({
+      name: "Chain Registry Validation",
     })
-    .withRule({
-      name: "ChainName Consistency",
-      description: "Chain Name must be consistent throughout associated files",
-      statements: [
-        sql
-          .alterTable("Chains")
-          .addConstraint("ChainDirectoryNameMatchesChainFile")
-          .check(
-            and(
-              or(
-                col("ChainFile.ChainName").isNotNull(),
-                col("ChainFile.ChainName").eq(
-                  col("ChainDirectory.ChainDirectoryName"),
+      .withRule({
+        name: "ChainName Uniqueness",
+        description: "Each chain_name must be unique",
+        statements: [
+          sql
+            .alterTable("Chains")
+            .addConstraint("ChainNameUnique")
+            .unique(["ChainDirectory.ChainDirectoryName"])
+            .asConstraintStatement(),
+        ],
+      })
+      .withRule({
+        name: "ChainName Consistency",
+        description:
+          "Chain Name must be consistent throughout associated files",
+        statements: [
+          sql
+            .alterTable("Chains")
+            .addConstraint("ChainDirectoryNameMatchesChainFile")
+            .check(
+              and(
+                or(
+                  col("ChainFile.ChainName").isNotNull(),
+                  col("ChainFile.ChainName").eq(
+                    col("ChainDirectory.ChainDirectoryName"),
+                  ),
+                ),
+                or(
+                  col("AssetlistFile.ChainName").isNull(),
+                  col("AssetlistFile.ChainName").eq(
+                    col("ChainDirectory.ChainDirectoryName"),
+                  ),
                 ),
               ),
-              or(
-                col("AssetlistFile.ChainName").isNull(),
-                col("AssetlistFile.ChainName").eq(
-                  col("ChainDirectory.ChainDirectoryName"),
-                ),
-              ),
-            ),
-          )
-          .asConstraintStatement(),
-      ],
-    });
+            )
+            .asConstraintStatement(),
+        ],
+      })
+      //assets
+      .withRule({
+        name: "Asset Base denom Uniqueness",
+        description:
+          "Asset base denoms must be unique within its chain's assetlist",
+        statements: [
+          sql
+            .alterTable("Asset")
+            .addConstraint("BaseDenomUnique")
+            .unique(["base", "Chain.ChainName"])
+            .asConstraintStatement(),
+        ],
+      })
+  );
 };
 
 export function runValidation(engineName?: string, databaseName?: string) {

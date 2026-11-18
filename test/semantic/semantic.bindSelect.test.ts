@@ -991,8 +991,6 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
       const statement = outer.createStatement();
 
-      console.log(statement);
-
       expect(() =>
         bindQuery(semantic, statement)
       ).toThrow(/ambiguous/i);

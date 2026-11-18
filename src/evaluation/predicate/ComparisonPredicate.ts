@@ -20,10 +20,20 @@ export class ComparisonPredicate<TContext> implements Predicate<TContext> {
 
     switch (this.operator) {
       case "eq":
-        return leftResult === rightResult;
+        return isJsonComposite(leftResult) || isJsonComposite(rightResult)
+          ? isJsonComposite(leftResult) &&
+              isJsonComposite(rightResult) &&
+              jsonEquals(leftResult, rightResult)
+          : leftResult === rightResult;
 
       case "ne":
-        return leftResult !== rightResult;
+        return isJsonComposite(leftResult) || isJsonComposite(rightResult)
+          ? !(
+              isJsonComposite(leftResult) &&
+              isJsonComposite(rightResult) &&
+              jsonEquals(leftResult, rightResult)
+            )
+          : leftResult !== rightResult;
 
       case "gt":
         assertComparable(leftResult, rightResult);
@@ -45,4 +55,61 @@ export class ComparisonPredicate<TContext> implements Predicate<TContext> {
         throw new Error(`Unsupported operator: ${this.operator}`);
     }
   }
+}
+
+export function jsonEquals(left: unknown, right: unknown): boolean {
+  if (left === right) {
+    return true;
+  }
+
+  if (
+    left === null ||
+    right === null ||
+    typeof left !== "object" ||
+    typeof right !== "object"
+  ) {
+    return false;
+  }
+
+  if (Array.isArray(left) || Array.isArray(right)) {
+    if (!Array.isArray(left) || !Array.isArray(right)) {
+      return false;
+    }
+
+    if (left.length !== right.length) {
+      return false;
+    }
+
+    return left.every((value, index) => jsonEquals(value, right[index]));
+  }
+
+  const leftObject = left as Record<string, unknown>;
+  const rightObject = right as Record<string, unknown>;
+
+  const leftKeys = Object.keys(leftObject);
+  const rightKeys = Object.keys(rightObject);
+
+  if (leftKeys.length !== rightKeys.length) {
+    return false;
+  }
+
+  return leftKeys.every(
+    (key) =>
+      Object.hasOwn(rightObject, key) &&
+      jsonEquals(leftObject[key], rightObject[key]),
+  );
+}
+
+export function isJsonComposite(value: unknown): boolean {
+  if (Array.isArray(value)) {
+    return true;
+  }
+
+  if (value === null || typeof value !== "object") {
+    return false;
+  }
+
+  const prototype = Object.getPrototypeOf(value);
+
+  return prototype === Object.prototype || prototype === null;
 }

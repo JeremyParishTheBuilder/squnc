@@ -7,27 +7,30 @@ import type { DefaultValueNode } from "../../ast/DefaultValueNode.js";
 import { toExpressionNode } from "../../semantic/toExpressionNode.js";
 import type { ExpressionNode } from "../../ast/expression/ExpressionNode.js";
 import type { QueryStatement } from "../dql/QueryStatement.js";
-import { TableReferenceNode } from "../../ast/tabular/TableReferenceNode.js";
+import {
+  type TableReferenceInput,
+  type TableReferenceProjection,
+} from "../../ast/tabular/TableReferenceNode.js";
+import { asTableReferenceProjection } from "../dql/TabularExpressionReferencer.js";
 
 export interface InsertIntoStatement extends BaseStatement {
   kind: "insert_into";
-  table: TableReferenceNode;
+  table: TableReferenceProjection;
   columns: string[];
   source: InsertSource;
   returning?: string[];
 }
 
 export class InsertIntoBuilder implements StatementBuilder {
-  private readonly table: TableReferenceNode;
+  private table: TableReferenceProjection;
   private source?: InsertSource;
   private returningCols?: string[];
 
   constructor(
-    table: string | TableReferenceNode,
+    table: TableReferenceInput,
     private columns: string[] = [],
   ) {
-    this.table =
-      typeof table === "string" ? new TableReferenceNode(table) : table;
+    this.table = asTableReferenceProjection(table);
   }
 
   defaultValues(): this {
