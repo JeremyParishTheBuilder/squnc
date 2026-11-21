@@ -188,10 +188,7 @@ function createJoinPlan(
       );
 
     case "crossJoin":
-      return new CrossJoinPlanNode(
-        left.plan.root,
-        right.plan.root,
-      );
+      return new CrossJoinPlanNode(left.plan.root, right.plan.root);
 
     default:
       return assertNever(node.type);

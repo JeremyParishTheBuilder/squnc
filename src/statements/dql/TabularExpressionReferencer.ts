@@ -9,10 +9,7 @@ import {
   type TabularExpressionProjection,
 } from "../../ast/tabular/TabularExpressionNode.js";
 import type { Statement, StatementBuilder } from "../Statement.js";
-import { FullJoinBuilder } from "./join/FullJoinStatement.js";
-import { InnerJoinBuilder } from "./join/InnerJoinStatement.js";
-import { LeftJoinBuilder } from "./join/LeftJoinStatement.js";
-import { RightJoinBuilder } from "./join/RightJoinStatement.js";
+import { JoinBuilder } from "./JoinBuilder.js";
 import type { QueryStatement } from "./QueryStatement.js";
 
 export type TabularExpressionInput =
@@ -31,48 +28,52 @@ export abstract class TabularExpressionReferencer implements StatementBuilder {
     return this;
   }
 
-  innerJoin(right: TabularExpressionInput): InnerJoinBuilder {
+  innerJoin(right: TabularExpressionInput): JoinBuilder {
     if (!this.source) {
       throw new Error(`No Left Relation Source`);
     }
 
-    return new InnerJoinBuilder(
+    return new JoinBuilder(
+      "innerJoin",
       this.source,
       asTabularExpressionProjection(right),
       this,
     );
   }
 
-  leftJoin(right: TabularExpressionInput): LeftJoinBuilder {
+  leftJoin(right: TabularExpressionInput): JoinBuilder {
     if (!this.source) {
       throw new Error(`No Left Relation Source`);
     }
 
-    return new LeftJoinBuilder(
+    return new JoinBuilder(
+      "leftJoin",
       this.source,
       asTabularExpressionProjection(right),
       this,
     );
   }
 
-  rightJoin(right: TabularExpressionInput): RightJoinBuilder {
+  rightJoin(right: TabularExpressionInput): JoinBuilder {
     if (!this.source) {
       throw new Error(`No Left Relation Source`);
     }
 
-    return new RightJoinBuilder(
+    return new JoinBuilder(
+      "rightJoin",
       this.source,
       asTabularExpressionProjection(right),
       this,
     );
   }
 
-  fullJoin(right: TabularExpressionInput): FullJoinBuilder {
+  fullJoin(right: TabularExpressionInput): JoinBuilder {
     if (!this.source) {
       throw new Error(`No Left Relation Source`);
     }
 
-    return new FullJoinBuilder(
+    return new JoinBuilder(
+      "fullJoin",
       this.source,
       asTabularExpressionProjection(right),
       this,
@@ -88,7 +89,7 @@ export abstract class TabularExpressionReferencer implements StatementBuilder {
       new JoinNode(
         "crossJoin",
         this.source,
-        asTabularExpressionProjection(right)
+        asTabularExpressionProjection(right),
       ),
     );
   }
@@ -117,7 +118,7 @@ export abstract class TabularExpressionReferencer implements StatementBuilder {
 
     return this;
   }
-  
+
   assertSourceNotProjected(): void {
     if (!this.source) {
       throw new Error(`No source`);

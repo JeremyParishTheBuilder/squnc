@@ -203,6 +203,23 @@ export class SqlServerInputBatch
     return super.innerJoin(input);
   }
 
+  leftJoin(input: TabularExpressionInput | InputBatch) {
+    return super.leftJoin(input);
+  }
+
+  rightJoin(input: TabularExpressionInput | InputBatch) {
+    return super.rightJoin(input);
+  }
+
+  fullOuterJoin = this.fullJoin;
+  fullJoin(input: TabularExpressionInput | InputBatch) {
+    return super.fullJoin(input);
+  }
+
+  crossJoin(input: TabularExpressionInput | InputBatch) {
+    return super.crossJoin(input);
+  }
+
   on(arg1: string | PredicateNode, arg2?: IndexColumnArg[]) {
     return super.on(arg1, arg2);
   }

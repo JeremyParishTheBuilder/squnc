@@ -46,40 +46,37 @@ export const chainRegistry_ValidationRuleset = (sql: PostgresInputBatch) => {
             .alterTable("Chains")
             .addConstraint("ChainDirectoryNameMatchesChainFile")
             .check(
-              or(col("skipChainSemanticValidation").eq(true), // TODO, temp
-              and(
-                or(
-                  col("chain_name").isNull(),
-                  col("chain_name").eq(
-                    col("chainDirectoryName"),
+              or(
+                col("skipChainSemanticValidation").eq(true), // TODO, temp
+                and(
+                  or(
+                    col("chain_name").isNull(),
+                    col("chain_name").eq(col("chainDirectoryName")),
+                  ),
+                  or(
+                    col("assetlistFileChainName").isNull(),
+                    col("assetlistFileChainName").eq(col("chainDirectoryName")),
                   ),
                 ),
-                or(
-                  col("assetlistFileChainName").isNull(),
-                  col("assetlistFileChainName").eq(
-                    col("chainDirectoryName"),
-                  ),
-                ),
-              ),
               ),
             )
             .asConstraintStatement(),
         ],
       })
 
-      //assets
-      // .withRule({
-      //   name: "Asset Base denom Uniqueness",
-      //   description:
-      //     "Asset base denoms must be unique within its chain's assetlist",
-      //   statements: [
-      //     sql
-      //       .alterTable("Asset")
-      //       .addConstraint("BaseDenomUnique")
-      //       .unique(["base", "Chain.ChainName"])
-      //       .asConstraintStatement(),
-      //   ],
-      // })
+    //assets
+    // .withRule({
+    //   name: "Asset Base denom Uniqueness",
+    //   description:
+    //     "Asset base denoms must be unique within its chain's assetlist",
+    //   statements: [
+    //     sql
+    //       .alterTable("Asset")
+    //       .addConstraint("BaseDenomUnique")
+    //       .unique(["base", "Chain.ChainName"])
+    //       .asConstraintStatement(),
+    //   ],
+    // })
   );
 };
 

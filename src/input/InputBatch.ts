@@ -35,7 +35,7 @@ import {
   TabularExpressionReferencer,
   type TabularExpressionInput,
 } from "../statements/dql/TabularExpressionReferencer.js";
-import { JoinBuilder } from "../statements/dql/join/JoinStatement.js";
+import { JoinBuilder } from "../statements/dql/JoinBuilder.js";
 import type { QueryProjection } from "../ast/query/QueryProjection.js";
 import type { TableReferenceInput } from "../ast/tabular/TableReferenceNode.js";
 import { RollbackBuilder } from "../statements/session/RollbackStatement.js";
@@ -654,6 +654,78 @@ export abstract class InputBatch {
     const right = isInputBatch(input) ? input.asQueryStatement() : input;
 
     this.currentBuilder = this.currentBuilder.innerJoin(right);
+
+    return this;
+  }
+
+  protected leftJoin(
+    input: TabularExpressionInput | InputBatch,
+    fragment: string = "LEFT JOIN",
+  ) {
+    this.assertAllowed("leftJoin", fragment);
+    if (!(this.currentBuilder instanceof TabularExpressionReferencer)) {
+      throw new Error(
+        `Cannot call '${fragment}' outside of Select/Update/Delete`,
+      );
+    }
+
+    const right = isInputBatch(input) ? input.asQueryStatement() : input;
+
+    this.currentBuilder = this.currentBuilder.leftJoin(right);
+
+    return this;
+  }
+
+  protected rightJoin(
+    input: TabularExpressionInput | InputBatch,
+    fragment: string = "RIGHT JOIN",
+  ) {
+    this.assertAllowed("rightJoin", fragment);
+    if (!(this.currentBuilder instanceof TabularExpressionReferencer)) {
+      throw new Error(
+        `Cannot call '${fragment}' outside of Select/Update/Delete`,
+      );
+    }
+
+    const right = isInputBatch(input) ? input.asQueryStatement() : input;
+
+    this.currentBuilder = this.currentBuilder.rightJoin(right);
+
+    return this;
+  }
+
+  protected fullJoin(
+    input: TabularExpressionInput | InputBatch,
+    fragment: string = "FULL JOIN",
+  ) {
+    this.assertAllowed("fullJoin", fragment);
+    if (!(this.currentBuilder instanceof TabularExpressionReferencer)) {
+      throw new Error(
+        `Cannot call '${fragment}' outside of Select/Update/Delete`,
+      );
+    }
+
+    const right = isInputBatch(input) ? input.asQueryStatement() : input;
+
+    this.currentBuilder = this.currentBuilder.fullJoin(right);
+
+    return this;
+  }
+
+  protected crossJoin(
+    input: TabularExpressionInput | InputBatch,
+    fragment: string = "CROSS JOIN",
+  ) {
+    this.assertAllowed("crossJoin", fragment);
+    if (!(this.currentBuilder instanceof TabularExpressionReferencer)) {
+      throw new Error(
+        `Cannot call '${fragment}' outside of Select/Update/Delete`,
+      );
+    }
+
+    const right = isInputBatch(input) ? input.asQueryStatement() : input;
+
+    this.currentBuilder = this.currentBuilder.crossJoin(right);
 
     return this;
   }

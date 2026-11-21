@@ -4,7 +4,8 @@ import {
   type TabularExpressionProjection,
 } from "./TabularExpressionNode.js";
 
-export type JoinType = "innerJoin" | "leftJoin" | "rightJoin" | "fullJoin" | "crossJoin";
+export type JoinType =
+  "innerJoin" | "leftJoin" | "rightJoin" | "fullJoin" | "crossJoin";
 
 export class JoinNode extends TabularExpressionNode {
   readonly kind = "join";

@@ -9,10 +9,6 @@ import { type SelectStatement } from "./dql/SelectStatement.js";
 import { type UpdateSetStatement } from "./dml/UpdateSetStatement.js";
 import { type DeleteFromStatement } from "./dml/DeleteFromStatement.js";
 import type { UnionAllStatement } from "./dql/setOperations/UnionAllStatement.js";
-import type { InnerJoinStatement } from "./dql/join/InnerJoinStatement.js";
-import type { RightJoinStatement } from "./dql/join/RightJoinStatement.js";
-import type { LeftJoinStatement } from "./dql/join/LeftJoinStatement.js";
-import type { FullJoinStatement } from "./dql/join/FullJoinStatement.js";
 import type { RollbackStatement } from "./session/RollbackStatement.js";
 import type { DropTableStatement } from "./ddl/DropTableStatement.js";
 
@@ -34,11 +30,7 @@ export type StatementKind =
   | "delete_from"
   | "select"
   | "where"
-  | "unionAll"
-  | "innerJoin"
-  | "leftJoin"
-  | "rightJoin"
-  | "fullJoin";
+  | "unionAll";
 
 export type Statement =
   | BeginStatement
@@ -53,11 +45,7 @@ export type Statement =
   | UpdateSetStatement
   | DeleteFromStatement
   | SelectStatement
-  | UnionAllStatement
-  | InnerJoinStatement
-  | LeftJoinStatement
-  | RightJoinStatement
-  | FullJoinStatement;
+  | UnionAllStatement;
 
 export type ConstraintStatement = AlterTableStatement;
 

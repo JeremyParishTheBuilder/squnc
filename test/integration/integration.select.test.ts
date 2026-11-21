@@ -983,4 +983,652 @@ describe('Integration::select', () => {
       expect(result!.rows.map((row) => row.values)).toEqual([[42]]);
     });
   });
+
+  describe("left joins", () => {
+    it("executes a left join and preserves unmatched left rows", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql.createTable(
+        ...createTableTestSpec("Users", {
+          Id: { type: SQL_INTEGER, nullable: false },
+          Name: { type: SQL_VARCHAR, nullable: false },
+        }),
+      ).execute();
+
+      sql.createTable(
+        ...createTableTestSpec("Orders", {
+          Id: { type: SQL_INTEGER, nullable: false },
+          UserId: { type: SQL_INTEGER, nullable: false },
+        }),
+      ).execute();
+
+      sql.insertInto("Users", ["Id", "Name"])
+        .values([
+          [1, "Alice"],
+          [2, "Bob"],
+        ])
+        .execute();
+
+      sql.insertInto("Orders", ["Id", "UserId"])
+        .values([
+          [10, 1],
+        ])
+        .execute();
+
+      const result = sql
+        .select([col("u.Name"), col("o.Id")])
+        .from(table("Users").as("u"))
+        .leftJoin(table("Orders").as("o"))
+        .on(col("u.Id").eq(col("o.UserId")))
+        .execute();
+
+      expect(result!.rows).toEqual([
+        { index: 0, values: ["Alice", 10] },
+        { index: 1, values: ["Bob", null] },
+      ]);
+    });
+
+    it("preserves left rows when the right relation is empty", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql.createTable(
+        ...createTableTestSpec("Users", {
+          Id: { type: SQL_INTEGER, nullable: false },
+          Name: { type: SQL_VARCHAR, nullable: false },
+        }),
+      ).execute();
+
+      sql.createTable(
+        ...createTableTestSpec("Orders", {
+          Id: { type: SQL_INTEGER, nullable: false },
+          UserId: { type: SQL_INTEGER, nullable: false },
+        }),
+      ).execute();
+
+      sql.insertInto("Users", ["Id", "Name"])
+        .values([
+          [1, "Alice"],
+          [2, "Bob"],
+        ])
+        .execute();
+
+      const result = sql
+        .select([col("u.Id"), col("u.Name"), col("o.Id"), col("o.UserId")])
+        .from(table("Users").as("u"))
+        .leftJoin(table("Orders").as("o"))
+        .on(col("u.Id").eq(col("o.UserId")))
+        .execute();
+
+      expect(result!.rows).toEqual([
+        { index: 0, values: [1, "Alice", null, null] },
+        { index: 1, values: [2, "Bob", null, null] },
+      ]);
+    });
+
+    it("returns multiple matching rows for a left join", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql.createTable(
+        ...createTableTestSpec("Users", {
+          Id: { type: SQL_INTEGER, nullable: false },
+          Name: { type: SQL_VARCHAR, nullable: false },
+        }),
+      ).execute();
+
+      sql.createTable(
+        ...createTableTestSpec("Orders", {
+          Id: { type: SQL_INTEGER, nullable: false },
+          UserId: { type: SQL_INTEGER, nullable: false },
+        }),
+      ).execute();
+
+      sql.insertInto("Users", ["Id", "Name"])
+        .values([
+          [1, "Alice"],
+          [2, "Bob"],
+        ])
+        .execute();
+
+      sql.insertInto("Orders", ["Id", "UserId"])
+        .values([
+          [10, 1],
+          [11, 1],
+          [12, 1],
+        ])
+        .execute();
+
+      const result = sql
+        .select([col("u.Name"), col("o.Id")])
+        .from(table("Users").as("u"))
+        .leftJoin(table("Orders").as("o"))
+        .on(col("u.Id").eq(col("o.UserId")))
+        .execute();
+
+      expect(result!.rows).toEqual([
+        { index: 0, values: ["Alice", 10] },
+        { index: 1, values: ["Alice", 11] },
+        { index: 2, values: ["Alice", 12] },
+        { index: 3, values: ["Bob", null] },
+      ]);
+    });
+
+    it("preserves left rows when no right rows match", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql.createTable(
+        ...createTableTestSpec("Users", {
+          Id: { type: SQL_INTEGER, nullable: false },
+          Name: { type: SQL_VARCHAR, nullable: false },
+        }),
+      ).execute();
+
+      sql.createTable(
+        ...createTableTestSpec("Orders", {
+          Id: { type: SQL_INTEGER, nullable: false },
+          UserId: { type: SQL_INTEGER, nullable: false },
+        }),
+      ).execute();
+
+      sql.insertInto("Users", ["Id", "Name"])
+        .values([
+          [1, "Alice"],
+          [2, "Bob"],
+        ])
+        .execute();
+
+      sql.insertInto("Orders", ["Id", "UserId"])
+        .values([
+          [10, 99],
+          [11, 98],
+        ])
+        .execute();
+
+      const result = sql
+        .select([col("u.Name"), col("o.Id"), col("o.UserId")])
+        .from(table("Users").as("u"))
+        .leftJoin(table("Orders").as("o"))
+        .on(col("u.Id").eq(col("o.UserId")))
+        .execute();
+
+      expect(result!.rows).toEqual([
+        { index: 0, values: ["Alice", null, null] },
+        { index: 1, values: ["Bob", null, null] },
+      ]);
+    });
+
+    it("returns no rows when the left relation is empty", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql.createTable(
+        ...createTableTestSpec("Users", {
+          Id: { type: SQL_INTEGER, nullable: false },
+          Name: { type: SQL_VARCHAR, nullable: false },
+        }),
+      ).execute();
+
+      sql.createTable(
+        ...createTableTestSpec("Orders", {
+          Id: { type: SQL_INTEGER, nullable: false },
+          UserId: { type: SQL_INTEGER, nullable: false },
+        }),
+      ).execute();
+
+      sql.insertInto("Orders", ["Id", "UserId"])
+        .values([
+          [10, 1],
+          [11, 2],
+        ])
+        .execute();
+
+      const result = sql
+        .select([col("u.Id"), col("o.Id")])
+        .from(table("Users").as("u"))
+        .leftJoin(table("Orders").as("o"))
+        .on(col("u.Id").eq(col("o.UserId")))
+        .execute();
+
+      expect(result!.rows).toEqual([]);
+    });
+  });
+
+  describe("right join", () => {
+    it("preserves matched and unmatched right rows", () => {
+      const sql = createTestPostgresSql();
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql.createTable(...createTableTestSpec("Users", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        Name: { type: SQL_VARCHAR, nullable: false },
+      })).execute();
+
+      sql.createTable(...createTableTestSpec("Orders", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        UserId: { type: SQL_INTEGER, nullable: false },
+      })).execute();
+
+      sql.insertInto("Users", ["Id", "Name"])
+        .values([[1, "Alice"], [2, "Bob"]])
+        .execute();
+
+      sql.insertInto("Orders", ["Id", "UserId"])
+        .values([[10, 1], [11, 3]])
+        .execute();
+
+      const result = sql.select([col("u.Name"), col("o.Id")])
+        .from(table("Users").as("u"))
+        .rightJoin(table("Orders").as("o"))
+        .on(col("u.Id").eq(col("o.UserId")))
+        .execute();
+
+      expect(result!.rows).toEqual([
+        { index: 0, values: ["Alice", 10] },
+        { index: 1, values: [null, 11] },
+      ]);
+    });
+
+    it("preserves right rows when the left relation is empty", () => {
+      const sql = createTestPostgresSql();
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql.createTable(...createTableTestSpec("Users", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        Name: { type: SQL_VARCHAR, nullable: false },
+      })).execute();
+
+      sql.createTable(...createTableTestSpec("Orders", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        UserId: { type: SQL_INTEGER, nullable: false },
+      })).execute();
+
+      sql.insertInto("Orders", ["Id", "UserId"])
+        .values([[10, 1], [11, 2]])
+        .execute();
+
+      const result = sql.select([col("u.Name"), col("o.Id")])
+        .from(table("Users").as("u"))
+        .rightJoin(table("Orders").as("o"))
+        .on(col("u.Id").eq(col("o.UserId")))
+        .execute();
+
+      expect(result!.rows).toEqual([
+        { index: 0, values: [null, 10] },
+        { index: 1, values: [null, 11] },
+      ]);
+    });
+
+    it("returns multiple rows when multiple left rows match a right row", () => {
+      const sql = createTestPostgresSql();
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql.createTable(...createTableTestSpec("Users", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        Name: { type: SQL_VARCHAR, nullable: false },
+      })).execute();
+
+      sql.createTable(...createTableTestSpec("Orders", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        UserId: { type: SQL_INTEGER, nullable: false },
+      })).execute();
+
+      sql.insertInto("Users", ["Id", "Name"])
+        .values([[1, "Alice"], [2, "Bob"]])
+        .execute();
+
+      sql.insertInto("Orders", ["Id", "UserId"])
+        .values([[10, 1], [11, 1]])
+        .execute();
+
+      const result = sql.select([col("u.Name"), col("o.Id")])
+        .from(table("Users").as("u"))
+        .rightJoin(table("Orders").as("o"))
+        .on(col("u.Id").eq(col("o.UserId")))
+        .execute();
+
+      expect(result!.rows).toEqual([
+        { index: 0, values: ["Alice", 10] },
+        { index: 1, values: ["Alice", 11] },
+      ]);
+    });
+
+    it("preserves right rows when no rows match", () => {
+      const sql = createTestPostgresSql();
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql.createTable(...createTableTestSpec("Users", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        Name: { type: SQL_VARCHAR, nullable: false },
+      })).execute();
+
+      sql.createTable(...createTableTestSpec("Orders", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        UserId: { type: SQL_INTEGER, nullable: false },
+      })).execute();
+
+      sql.insertInto("Users", ["Id", "Name"])
+        .values([[1, "Alice"]])
+        .execute();
+
+      sql.insertInto("Orders", ["Id", "UserId"])
+        .values([[10, 3], [11, 4]])
+        .execute();
+
+      const result = sql.select([col("u.Name"), col("o.Id")])
+        .from(table("Users").as("u"))
+        .rightJoin(table("Orders").as("o"))
+        .on(col("u.Id").eq(col("o.UserId")))
+        .execute();
+
+      expect(result!.rows).toEqual([
+        { index: 0, values: [null, 10] },
+        { index: 1, values: [null, 11] },
+      ]);
+    });
+
+    it("returns no rows when the right relation is empty", () => {
+      const sql = createTestPostgresSql();
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql.createTable(...createTableTestSpec("Users", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        Name: { type: SQL_VARCHAR, nullable: false },
+      })).execute();
+
+      sql.createTable(...createTableTestSpec("Orders", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        UserId: { type: SQL_INTEGER, nullable: false },
+      })).execute();
+
+      sql.insertInto("Users", ["Id", "Name"])
+        .values([[1, "Alice"], [2, "Bob"]])
+        .execute();
+
+      const result = sql.select([col("u.Name"), col("o.Id")])
+        .from(table("Users").as("u"))
+        .rightJoin(table("Orders").as("o"))
+        .on(col("u.Id").eq(col("o.UserId")))
+        .execute();
+
+      expect(result!.rows).toEqual([]);
+    });
+  });
+
+  describe("full join", () => {
+    it("preserves matched rows and unmatched rows from both sides", () => {
+      const sql = createTestPostgresSql();
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql.createTable(...createTableTestSpec("Users", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        Name: { type: SQL_VARCHAR, nullable: false },
+      })).execute();
+
+      sql.createTable(...createTableTestSpec("Orders", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        UserId: { type: SQL_INTEGER, nullable: false },
+      })).execute();
+
+      sql.insertInto("Users", ["Id", "Name"])
+        .values([[1, "Alice"], [2, "Bob"]])
+        .execute();
+
+      sql.insertInto("Orders", ["Id", "UserId"])
+        .values([[10, 1], [11, 3]])
+        .execute();
+
+      const result = sql.select([col("u.Id"), col("u.Name"), col("o.Id")])
+        .from(table("Users").as("u"))
+        .fullJoin(table("Orders").as("o"))
+        .on(col("u.Id").eq(col("o.UserId")))
+        .execute();
+
+      expect(result!.rows).toEqual([
+        { index: 0, values: [1, "Alice", 10] },
+        { index: 1, values: [2, "Bob", null] },
+        { index: 2, values: [null, null, 11] },
+      ]);
+    });
+
+    it("preserves left rows when the right relation is empty", () => {
+      const sql = createTestPostgresSql();
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql.createTable(...createTableTestSpec("Users", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        Name: { type: SQL_VARCHAR, nullable: false },
+      })).execute();
+
+      sql.createTable(...createTableTestSpec("Orders", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        UserId: { type: SQL_INTEGER, nullable: false },
+      })).execute();
+
+      sql.insertInto("Users", ["Id", "Name"])
+        .values([[1, "Alice"], [2, "Bob"]])
+        .execute();
+
+      const result = sql.select([col("u.Id"), col("u.Name"), col("o.Id")])
+        .from(table("Users").as("u"))
+        .fullJoin(table("Orders").as("o"))
+        .on(col("u.Id").eq(col("o.UserId")))
+        .execute();
+
+      expect(result!.rows).toEqual([
+        { index: 0, values: [1, "Alice", null] },
+        { index: 1, values: [2, "Bob", null] },
+      ]);
+    });
+
+    it("preserves right rows when the left relation is empty", () => {
+      const sql = createTestPostgresSql();
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql.createTable(...createTableTestSpec("Users", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        Name: { type: SQL_VARCHAR, nullable: false },
+      })).execute();
+
+      sql.createTable(...createTableTestSpec("Orders", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        UserId: { type: SQL_INTEGER, nullable: false },
+      })).execute();
+
+      sql.insertInto("Orders", ["Id", "UserId"])
+        .values([[10, 1], [11, 2]])
+        .execute();
+
+      const result = sql.select([col("u.Id"), col("u.Name"), col("o.Id")])
+        .from(table("Users").as("u"))
+        .fullJoin(table("Orders").as("o"))
+        .on(col("u.Id").eq(col("o.UserId")))
+        .execute();
+
+      expect(result!.rows).toEqual([
+        { index: 0, values: [null, null, 10] },
+        { index: 1, values: [null, null, 11] },
+      ]);
+    });
+
+    it("returns multiple rows for multiple matching rows", () => {
+      const sql = createTestPostgresSql();
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql.createTable(...createTableTestSpec("Users", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        Name: { type: SQL_VARCHAR, nullable: false },
+      })).execute();
+
+      sql.createTable(...createTableTestSpec("Orders", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        UserId: { type: SQL_INTEGER, nullable: false },
+      })).execute();
+
+      sql.insertInto("Users", ["Id", "Name"])
+        .values([[1, "Alice"], [2, "Bob"]])
+        .execute();
+
+      sql.insertInto("Orders", ["Id", "UserId"])
+        .values([[10, 1], [11, 1], [12, 2]])
+        .execute();
+
+      const result = sql.select([col("u.Name"), col("o.Id")])
+        .from(table("Users").as("u"))
+        .fullJoin(table("Orders").as("o"))
+        .on(col("u.Id").eq(col("o.UserId")))
+        .execute();
+
+      expect(result!.rows).toEqual([
+        { index: 0, values: ["Alice", 10] },
+        { index: 1, values: ["Alice", 11] },
+        { index: 2, values: ["Bob", 12] },
+      ]);
+    });
+
+    it("returns no rows when both relations are empty", () => {
+      const sql = createTestPostgresSql();
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql.createTable(...createTableTestSpec("Users", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        Name: { type: SQL_VARCHAR, nullable: false },
+      })).execute();
+
+      sql.createTable(...createTableTestSpec("Orders", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        UserId: { type: SQL_INTEGER, nullable: false },
+      })).execute();
+
+      const result = sql.select([col("u.Name"), col("o.Id")])
+        .from(table("Users").as("u"))
+        .fullJoin(table("Orders").as("o"))
+        .on(col("u.Id").eq(col("o.UserId")))
+        .execute();
+
+      expect(result!.rows).toEqual([]);
+    });
+  });
+
+  describe("cross join", () => {
+    it("returns the Cartesian product of both relations", () => {
+      const sql = createTestPostgresSql();
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql.createTable(...createTableTestSpec("Users", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        Name: { type: SQL_VARCHAR, nullable: false },
+      })).execute();
+
+      sql.createTable(...createTableTestSpec("Categories", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        Name: { type: SQL_VARCHAR, nullable: false },
+      })).execute();
+
+      sql.insertInto("Users", ["Id", "Name"])
+        .values([[1, "Alice"], [2, "Bob"]])
+        .execute();
+
+      sql.insertInto("Categories", ["Id", "Name"])
+        .values([[10, "A"], [20, "B"], [30, "C"]])
+        .execute();
+
+      const result = sql.select([col("u.Name"), col("c.Name")])
+        .from(table("Users").as("u"))
+        .crossJoin(table("Categories").as("c"))
+        .execute();
+
+      expect(result!.rows).toEqual([
+        { index: 0, values: ["Alice", "A"] },
+        { index: 1, values: ["Alice", "B"] },
+        { index: 2, values: ["Alice", "C"] },
+        { index: 3, values: ["Bob", "A"] },
+        { index: 4, values: ["Bob", "B"] },
+        { index: 5, values: ["Bob", "C"] },
+      ]);
+    });
+
+    it("returns no rows when either relation is empty", () => {
+      const sql = createTestPostgresSql();
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql.createTable(...createTableTestSpec("Users", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        Name: { type: SQL_VARCHAR, nullable: false },
+      })).execute();
+
+      sql.createTable(...createTableTestSpec("Categories", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        Name: { type: SQL_VARCHAR, nullable: false },
+      })).execute();
+
+      sql.insertInto("Users", ["Id", "Name"])
+        .values([[1, "Alice"], [2, "Bob"]])
+        .execute();
+
+      const result = sql.select([col("u.Name"), col("c.Name")])
+        .from(table("Users").as("u"))
+        .crossJoin(table("Categories").as("c"))
+        .execute();
+
+      expect(result!.rows).toEqual([]);
+    });
+
+    it("returns one row for each pair when both relations contain one row", () => {
+      const sql = createTestPostgresSql();
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql.createTable(...createTableTestSpec("Users", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        Name: { type: SQL_VARCHAR, nullable: false },
+      })).execute();
+
+      sql.createTable(...createTableTestSpec("Categories", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        Name: { type: SQL_VARCHAR, nullable: false },
+      })).execute();
+
+      sql.insertInto("Users", ["Id", "Name"])
+        .values([[1, "Alice"]])
+        .execute();
+
+      sql.insertInto("Categories", ["Id", "Name"])
+        .values([[10, "A"]])
+        .execute();
+
+      const result = sql.select([col("u.Name"), col("c.Name")])
+        .from(table("Users").as("u"))
+        .crossJoin(table("Categories").as("c"))
+        .execute();
+
+      expect(result!.rows).toEqual([
+        { index: 0, values: ["Alice", "A"] },
+      ]);
+    });
+  });
 });
