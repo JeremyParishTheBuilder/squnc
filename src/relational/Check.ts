@@ -45,9 +45,13 @@ export class Check extends ColumnBoundImmutable {
     resolvedPredicate: ResolvedPredicateNode;
     predicate: Predicate;
   }): Check {
-    const columnIds = ResolvedPredicateColumnCollector.collect(
-      spec.resolvedPredicate,
-    ).map((c) => c.column.columnId!);
+    const columnIds = [
+    ...new Set(
+      ResolvedPredicateColumnCollector.collect(
+        spec.resolvedPredicate,
+      ).map((c) => c.column.columnId!),
+    ),
+  ];
 
     return new this({
       ...spec,

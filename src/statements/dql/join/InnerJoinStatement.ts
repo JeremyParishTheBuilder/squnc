@@ -13,53 +13,26 @@ export interface InnerJoinStatement extends BaseStatement {
 }
 
 export class InnerJoinBuilder extends JoinBuilder {
-  private predicate?: PredicateNode;
-
   constructor(
-    private left: TabularExpressionProjection,
-    private right: TabularExpressionProjection,
-    private outerQueryBuilder: TabularExpressionReferencer,
+    left: TabularExpressionProjection,
+    right: TabularExpressionProjection,
+    outerQueryBuilder: TabularExpressionReferencer,
   ) {
-    super();
-  }
-
-  on(predicate: PredicateNode): TabularExpressionReferencer {
-    this.predicate = predicate;
-
-    return this.outerQueryBuilder.withSource(this.createNode());
-  }
-
-  getNextCalls() {
-    if (!this.predicate) {
-      return {
-        required: ["on"],
-        optional: [],
-      };
-    }
-    return {
-      required: [],
-      optional: [],
-    };
-  }
-
-  createNode(): JoinNode {
-    if (!this.predicate) {
-      throw new Error(`'On' Predicate required for Inner Join`);
-    }
-
-    return new JoinNode("inner", this.left, this.right, this.predicate);
+    super(
+      "innerJoin",
+      left,
+      right,
+      outerQueryBuilder,
+    );
   }
 
   createStatement(): InnerJoinStatement {
-    if (!this.predicate) {
-      throw new Error(`'On' Predicate required for Inner Join`);
-    }
-
-    return {
-      kind: "innerJoin",
-      left: this.left,
-      right: this.right,
-      on: this.predicate,
-    };
+    throw new Error(`Cannot create Inner Join Statement`);
+    // return {
+    //   kind: "innerJoin",
+    //   left: this.left,
+    //   right: this.right,
+    //   on: this.requirePredicate(),
+    // };
   }
 }

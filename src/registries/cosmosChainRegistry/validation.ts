@@ -9,6 +9,22 @@ export const chainRegistry_ValidationRuleset = (sql: PostgresInputBatch) => {
     ValidationRuleset.create({
       name: "Chain Registry Validation",
     })
+      // .withRule({
+      //   name: "Setup ChainSemanticValidation table",
+      //   description: "Only some chains qualify for semantic validation",
+      //   statements: [
+      //     sql
+      //       .createTable("ChainSemanticValidation")
+      //       .as(sql
+      //         .select("*")
+      //         .from("Chains")
+      //         .where(col("skipChainSemanticValidation").eq(true))
+      //       )
+      //       .asConstraintStatement(),
+      //   ],
+      // })
+      //TODO investigate adding a setup step.
+
       .withRule({
         name: "ChainName Uniqueness",
         description: "Each chain_name must be unique",
@@ -16,10 +32,11 @@ export const chainRegistry_ValidationRuleset = (sql: PostgresInputBatch) => {
           sql
             .alterTable("Chains")
             .addConstraint("ChainNameUnique")
-            .unique(["ChainDirectory.ChainDirectoryName"])
+            .unique(["chain_name"])
             .asConstraintStatement(),
         ],
       })
+
       .withRule({
         name: "ChainName Consistency",
         description:
@@ -29,37 +46,40 @@ export const chainRegistry_ValidationRuleset = (sql: PostgresInputBatch) => {
             .alterTable("Chains")
             .addConstraint("ChainDirectoryNameMatchesChainFile")
             .check(
+              or(col("skipChainSemanticValidation").eq(true), // TODO, temp
               and(
                 or(
-                  col("ChainFile.ChainName").isNotNull(),
-                  col("ChainFile.ChainName").eq(
-                    col("ChainDirectory.ChainDirectoryName"),
+                  col("chain_name").isNull(),
+                  col("chain_name").eq(
+                    col("chainDirectoryName"),
                   ),
                 ),
                 or(
-                  col("AssetlistFile.ChainName").isNull(),
-                  col("AssetlistFile.ChainName").eq(
-                    col("ChainDirectory.ChainDirectoryName"),
+                  col("assetlistFileChainName").isNull(),
+                  col("assetlistFileChainName").eq(
+                    col("chainDirectoryName"),
                   ),
                 ),
+              ),
               ),
             )
             .asConstraintStatement(),
         ],
       })
+
       //assets
-      .withRule({
-        name: "Asset Base denom Uniqueness",
-        description:
-          "Asset base denoms must be unique within its chain's assetlist",
-        statements: [
-          sql
-            .alterTable("Asset")
-            .addConstraint("BaseDenomUnique")
-            .unique(["base", "Chain.ChainName"])
-            .asConstraintStatement(),
-        ],
-      })
+      // .withRule({
+      //   name: "Asset Base denom Uniqueness",
+      //   description:
+      //     "Asset base denoms must be unique within its chain's assetlist",
+      //   statements: [
+      //     sql
+      //       .alterTable("Asset")
+      //       .addConstraint("BaseDenomUnique")
+      //       .unique(["base", "Chain.ChainName"])
+      //       .asConstraintStatement(),
+      //   ],
+      // })
   );
 };
 

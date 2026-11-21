@@ -1,3 +1,4 @@
+import { JoinNode } from "../../ast/tabular/JoinNode.js";
 import { QueryReferenceNode } from "../../ast/tabular/QueryReferenceNode.js";
 import {
   TableReferenceNode,
@@ -8,7 +9,10 @@ import {
   type TabularExpressionProjection,
 } from "../../ast/tabular/TabularExpressionNode.js";
 import type { Statement, StatementBuilder } from "../Statement.js";
+import { FullJoinBuilder } from "./join/FullJoinStatement.js";
 import { InnerJoinBuilder } from "./join/InnerJoinStatement.js";
+import { LeftJoinBuilder } from "./join/LeftJoinStatement.js";
+import { RightJoinBuilder } from "./join/RightJoinStatement.js";
 import type { QueryStatement } from "./QueryStatement.js";
 
 export type TabularExpressionInput =
@@ -39,6 +43,56 @@ export abstract class TabularExpressionReferencer implements StatementBuilder {
     );
   }
 
+  leftJoin(right: TabularExpressionInput): LeftJoinBuilder {
+    if (!this.source) {
+      throw new Error(`No Left Relation Source`);
+    }
+
+    return new LeftJoinBuilder(
+      this.source,
+      asTabularExpressionProjection(right),
+      this,
+    );
+  }
+
+  rightJoin(right: TabularExpressionInput): RightJoinBuilder {
+    if (!this.source) {
+      throw new Error(`No Left Relation Source`);
+    }
+
+    return new RightJoinBuilder(
+      this.source,
+      asTabularExpressionProjection(right),
+      this,
+    );
+  }
+
+  fullJoin(right: TabularExpressionInput): FullJoinBuilder {
+    if (!this.source) {
+      throw new Error(`No Left Relation Source`);
+    }
+
+    return new FullJoinBuilder(
+      this.source,
+      asTabularExpressionProjection(right),
+      this,
+    );
+  }
+
+  crossJoin(right: TabularExpressionInput): TabularExpressionReferencer {
+    if (!this.source) {
+      throw new Error(`No Left Relation Source`);
+    }
+
+    return this.withSource(
+      new JoinNode(
+        "crossJoin",
+        this.source,
+        asTabularExpressionProjection(right)
+      ),
+    );
+  }
+
   withSource(source: TabularExpressionNode): this {
     this.source = {
       kind: "tabularProjection",
@@ -63,6 +117,7 @@ export abstract class TabularExpressionReferencer implements StatementBuilder {
 
     return this;
   }
+  
   assertSourceNotProjected(): void {
     if (!this.source) {
       throw new Error(`No source`);
@@ -89,6 +144,7 @@ export abstract class TabularExpressionReferencer implements StatementBuilder {
       "leftJoin",
       "rightJoin",
       "fullJoin",
+      "crossJoin",
     ]);
 
     return {

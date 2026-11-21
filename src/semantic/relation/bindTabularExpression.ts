@@ -25,6 +25,11 @@ import type { PlanNode } from "../../evaluation/plan/PlanNode.js";
 import type { Predicate } from "../../evaluation/predicate/Predicate.js";
 import type { RowView } from "../../relational/RowView.js";
 import { InnerJoinPlanNode } from "../../evaluation/plan/join/InnerJoinPlanNode.js";
+import { LeftJoinPlanNode } from "../../evaluation/plan/join/LeftJoinPlanNode.js";
+import { RightJoinPlanNode } from "../../evaluation/plan/join/RightJoinPlanNode.js";
+import { FullJoinPlanNode } from "../../evaluation/plan/join/FullJoinPlanNode.js";
+import { CrossJoinPlanNode } from "../../evaluation/plan/join/CrossJoinPlanNode.js";
+import { assertNever } from "../../utils/assertNever.js";
 
 export function bindTabularExpression(
   semantic: SemanticAnalyzer,
@@ -116,10 +121,15 @@ export function bindJoin(
 
   const scope = new RelationScope([...left.relations, ...right.relations]);
 
-  const predicate = bindPredicate(resolvePredicate(joinNode.on, scope), scope);
+  //const predicate = bindPredicate(resolvePredicate(joinNode.on, scope), scope);
+
+  // const predicate = joinNode.on
+  //   ? bindPredicate(resolvePredicate(joinNode.on, scope), scope)
+  //   : undefined;
 
   const plan: QueryPlan = {
-    root: createJoinPlan(joinNode, left, right, predicate),
+    //root: createJoinPlan(joinNode, left, right, predicate),
+    root: createJoinPlan(joinNode, left, right, scope),
     columns: [...left.plan.columns, ...right.plan.columns],
   };
 
@@ -142,43 +152,62 @@ function createJoinPlan(
   node: JoinNode,
   left: BoundRelation,
   right: BoundRelation,
-  predicate: Predicate<RowView>,
+  scope: RelationScope,
 ): PlanNode {
   switch (node.type) {
-    case "inner":
-      return new InnerJoinPlanNode(left.plan.root, right.plan.root, predicate);
+    case "innerJoin":
+      return new InnerJoinPlanNode(
+        left.plan.root,
+        right.plan.root,
+        bindJoinPredicate(node, scope),
+      );
 
-    // case "left":
-    //   return new LeftJoinNode(
-    //     left.plan.root,
-    //     right.plan.root,
-    //     predicate,
-    //   );
+    case "leftJoin":
+      return new LeftJoinPlanNode(
+        left.plan.root,
+        right.plan.root,
+        bindJoinPredicate(node, scope),
+        right.plan.columns.length,
+      );
 
-    // case "right":
-    //   return new RightJoinNode(
-    //     left.plan.root,
-    //     right.plan.root,
-    //     predicate,
-    //   );
+    case "rightJoin":
+      return new RightJoinPlanNode(
+        left.plan.root,
+        right.plan.root,
+        bindJoinPredicate(node, scope),
+        left.plan.columns.length,
+      );
 
-    // case "full":
-    //   return new FullJoinNode(
-    //     left.plan.root,
-    //     right.plan.root,
-    //     predicate,
-    //   );
+    case "fullJoin":
+      return new FullJoinPlanNode(
+        left.plan.root,
+        right.plan.root,
+        bindJoinPredicate(node, scope),
+        left.plan.columns.length,
+        right.plan.columns.length,
+      );
+
+    case "crossJoin":
+      return new CrossJoinPlanNode(
+        left.plan.root,
+        right.plan.root,
+      );
 
     default:
-      //return assertNever(kind);
-      throw new Error(`Invalid Join type: ${node.type}.`);
+      return assertNever(node.type);
   }
 }
 
-// TODO, switch to assert never after adding the remaining join types
-// function assertNever(value: never): never {
-//   throw new Error(`Unsupported join kind: ${value}`);
-// }
+function bindJoinPredicate(
+  node: JoinNode,
+  scope: RelationScope,
+): Predicate<RowView> {
+  if (node.on === undefined) {
+    throw new Error(`Predicate missing for ${node.type}`);
+  }
+
+  return bindPredicate(resolvePredicate(node.on, scope), scope);
+}
 
 function assertTableReferenceNode(
   source: TabularExpressionNode,
