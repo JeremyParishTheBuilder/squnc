@@ -1,4 +1,7 @@
-import { type QueryPlan } from "../../evaluation/plan/QueryPlan.js";
+import {
+  type QueryColumn,
+  type QueryPlan,
+} from "../../evaluation/plan/QueryPlan.js";
 import {
   TableScanNode,
   queryColumnsFromTable,
@@ -18,7 +21,7 @@ import type {
 } from "../../ast/tabular/TabularExpressionNode.js";
 import type { TableReferenceNode } from "../../ast/tabular/TableReferenceNode.js";
 import { QueryReferenceNode } from "../../ast/tabular/QueryReferenceNode.js";
-import type { JoinNode } from "../../ast/tabular/JoinNode.js";
+import type { JoinNode, JoinType } from "../../ast/tabular/JoinNode.js";
 import { bindPredicate, resolvePredicate } from "../predicate.js";
 import { RelationScope } from "./RelationScope.js";
 import type { PlanNode } from "../../evaluation/plan/PlanNode.js";
@@ -30,6 +33,7 @@ import { RightJoinPlanNode } from "../../evaluation/plan/join/RightJoinPlanNode.
 import { FullJoinPlanNode } from "../../evaluation/plan/join/FullJoinPlanNode.js";
 import { CrossJoinPlanNode } from "../../evaluation/plan/join/CrossJoinPlanNode.js";
 import { assertNever } from "../../utils/assertNever.js";
+import type { RelationBinding } from "./RelationBinding.js";
 
 export function bindTabularExpression(
   semantic: SemanticAnalyzer,
@@ -121,16 +125,13 @@ export function bindJoin(
 
   const scope = new RelationScope([...left.relations, ...right.relations]);
 
-  //const predicate = bindPredicate(resolvePredicate(joinNode.on, scope), scope);
-
-  // const predicate = joinNode.on
-  //   ? bindPredicate(resolvePredicate(joinNode.on, scope), scope)
-  //   : undefined;
-
   const plan: QueryPlan = {
-    //root: createJoinPlan(joinNode, left, right, predicate),
     root: createJoinPlan(joinNode, left, right, scope),
-    columns: [...left.plan.columns, ...right.plan.columns],
+    columns: getJoinOutputColumns(
+      joinNode.type,
+      left.plan.columns,
+      right.plan.columns,
+    ),
   };
 
   const relations = source.alias
@@ -140,7 +141,7 @@ export function bindJoin(
           columns: relationColumnsFromQueryPlan(plan),
         },
       ]
-    : [...left.relations, ...right.relations];
+    : getJoinOutputRelations(joinNode.type, left.relations, right.relations);
 
   return {
     plan,
@@ -241,5 +242,85 @@ function assertNoDuplicateColumnNames(columns: RelationColumn[]): void {
     }
 
     seen.add(name);
+  }
+}
+
+function getJoinOutputColumns(
+  type: JoinType,
+  leftColumns: readonly QueryColumn[],
+  rightColumns: readonly QueryColumn[],
+): QueryColumn[] {
+  switch (type) {
+    case "innerJoin":
+    case "crossJoin":
+      return [...leftColumns, ...rightColumns];
+
+    case "leftJoin":
+      return [
+        ...leftColumns,
+        ...rightColumns.map((column) => ({
+          ...column,
+          nullable: true,
+        })),
+      ];
+
+    case "rightJoin":
+      return [
+        ...leftColumns.map((column) => ({
+          ...column,
+          nullable: true,
+        })),
+        ...rightColumns,
+      ];
+
+    case "fullJoin":
+      return [
+        ...leftColumns.map((column) => ({
+          ...column,
+          nullable: true,
+        })),
+        ...rightColumns.map((column) => ({
+          ...column,
+          nullable: true,
+        })),
+      ];
+
+    default:
+      return assertNever(type);
+  }
+}
+
+function getJoinOutputRelations(
+  type: JoinType,
+  left: readonly RelationBinding[],
+  right: readonly RelationBinding[],
+): RelationBinding[] {
+  const makeNullable = (
+    relations: readonly RelationBinding[],
+  ): RelationBinding[] =>
+    relations.map((relation) => ({
+      ...relation,
+      columns: relation.columns.map((column) => ({
+        ...column,
+        column: {
+          ...column.column,
+          nullable: true,
+        },
+      })),
+    }));
+
+  switch (type) {
+    case "innerJoin":
+    case "crossJoin":
+      return [...left, ...right];
+
+    case "leftJoin":
+      return [...left, ...makeNullable(right)];
+
+    case "rightJoin":
+      return [...makeNullable(left), ...right];
+
+    case "fullJoin":
+      return [...makeNullable(left), ...makeNullable(right)];
   }
 }

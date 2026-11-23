@@ -48,6 +48,8 @@ export class JoinBuilder implements StatementBuilder {
   }
 
   createStatement(): Statement {
-    throw new Error(`Cannot create Join Statement before defining ON predicate`);
+    throw new Error(
+      `Cannot create Join Statement before defining ON predicate`,
+    );
   }
 }

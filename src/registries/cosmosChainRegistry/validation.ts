@@ -32,7 +32,7 @@ export const chainRegistry_ValidationRuleset = (sql: PostgresInputBatch) => {
           sql
             .alterTable("Chains")
             .addConstraint("ChainNameUnique")
-            .unique(["chain_name"])
+            .unique(["chainDirectory__basename"])
             .asConstraintStatement(),
         ],
       })
@@ -50,12 +50,16 @@ export const chainRegistry_ValidationRuleset = (sql: PostgresInputBatch) => {
                 col("skipChainSemanticValidation").eq(true), // TODO, temp
                 and(
                   or(
-                    col("chain_name").isNull(),
-                    col("chain_name").eq(col("chainDirectoryName")),
+                    col("chainFile__chain_name").isNull(),
+                    col("chainFile__chain_name").eq(
+                      col("chainDirectory__basename"),
+                    ),
                   ),
                   or(
-                    col("assetlistFileChainName").isNull(),
-                    col("assetlistFileChainName").eq(col("chainDirectoryName")),
+                    col("assetlistFile__chain_name").isNull(),
+                    col("assetlistFile__chain_name").eq(
+                      col("chainDirectory__basename"),
+                    ),
                   ),
                 ),
               ),

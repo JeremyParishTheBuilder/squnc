@@ -45,14 +45,32 @@ export const chainRegistry_Mapping = () => {
     console.log(table.name);
   }
 
-  // SHOW Chains columns
-  const chains = sql
+  // SHOW Chain Directories
+  // const chainDirectories = sql
+  //   .select("*")
+  //   .from("ChainDirectories")
+  //   //.where(col("chainFile__chain_name").eq("cosmoshub"))
+  //   .fetch();
+  // console.log(chainDirectories!.columns);
+  // console.log(chainDirectories!.rows.map((r) => r.values));
+
+  // SHOW Chain Files
+  const chainFile = sql
     .select("*")
-    .from("Chains")
-    .where(col("chainDirectoryName").eq("cosmoshub"))
+    .from("ChainFile")
+    //.where(col("chainFile__chain_name").eq("cosmoshub"))
     .fetch();
-  console.log(chains!.columns);
-  console.log(chains!.rows.map((r) => r.values));
+  console.log(chainFile!.columns);
+  //console.log(chainFile!.rows.map((r) => r.values));
+
+  // SHOW Chains
+  // const chains = sql
+  //   .select("*")
+  //   .from("Chains")
+  //   //.where(col("chainFile__chain_name").eq("cosmoshub"))
+  //   .fetch();
+  // console.log(chains!.columns);
+  // console.log(chains!.rows.map((r) => r.values));
 
   // SHOW ATOM
   // const assets = sql

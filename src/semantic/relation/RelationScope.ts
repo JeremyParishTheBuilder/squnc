@@ -153,7 +153,8 @@ function getCandidateColumnsFromRelation(
   relation: RelationBinding,
 ): RelationColumn[] {
   return relation.columns.filter(
-    (rc) => normalizeIdentifier(rc.column.name) === columnName,
+    (rc) =>
+      normalizeIdentifier(rc.column.name) === normalizeIdentifier(columnName),
   );
 }
 

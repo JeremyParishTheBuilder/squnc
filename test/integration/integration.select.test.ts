@@ -984,7 +984,7 @@ describe('Integration::select', () => {
     });
   });
 
-  describe("left joins", () => {
+  describe("left join", () => {
     it("executes a left join and preserves unmatched left rows", () => {
       const sql = createTestPostgresSql();
 
@@ -1203,6 +1203,58 @@ describe('Integration::select', () => {
         .execute();
 
       expect(result!.rows).toEqual([]);
+    });
+
+    it("materializes nullable right-side columns when using a left join in CTAS", () => {
+      const sql = createTestPostgresSql();
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql.createTable(...createTableTestSpec("Users", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        Name: { type: SQL_VARCHAR, nullable: false },
+      })).execute();
+
+      sql.createTable(...createTableTestSpec("Orders", {
+        Id: { type: SQL_INTEGER, nullable: false },
+        UserId: { type: SQL_INTEGER, nullable: false },
+      })).execute();
+
+      sql.insertInto("Users", ["Id", "Name"])
+        .values([[1, "Alice"], [2, "Bob"]])
+        .execute();
+
+      sql.insertInto("Orders", ["Id", "UserId"])
+        .values([[10, 1]])
+        .execute();
+
+      sql.createTable("UserOrders")
+        .as(
+          sql.select([
+            col("u.Id").as("UserId"),
+            col("u.Name").as("UserName"),
+            col("o.Id").as("OrderId"),
+          ])
+            .from(table("Users").as("u"))
+            .leftJoin(table("Orders").as("o"))
+            .on(col("u.Id").eq(col("o.UserId")))
+        )
+        .execute();
+
+      const result = sql.select("*")
+        .from("UserOrders")
+        .fetch();
+
+      expect(result!.columns).toEqual([
+        { name: "UserId", type: { kind: "integer" }, nullable: false },
+        { name: "UserName", type: { kind: "varchar" }, nullable: false },
+        { name: "OrderId", type: { kind: "integer" }, nullable: true },
+      ]);
+
+      expect(result!.rows).toEqual([
+        { index: 0, values: [1, "Alice", 10] },
+        { index: 1, values: [2, "Bob", null] },
+      ]);
     });
   });
 
