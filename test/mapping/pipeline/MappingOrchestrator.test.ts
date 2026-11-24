@@ -206,8 +206,8 @@ describe("MappingOrchestrator", () => {
     const database = engine.databases.requireByName(databaseName);
     const rootTable = database.tables.requireByName("chainFile");
 
-    // Two discovered chain files should become root rows.
-    expect(rootTable.numRows).toBe(2);
+    // six discovered chain files should become rows. (4 are empty chain.json files)
+    expect(rootTable.numRows).toBe(6);
 
     // Verify that inferred data is queryable through the engine.
     const sql = engine.input() as PostgresInputBatch;

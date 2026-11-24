@@ -78,13 +78,13 @@ This is an explicit operation. `MappingOrchestrator.import()` does not automatic
 
 Import provides a separate mechanism for transforming discovery data into relational rows.
 
-`ImportRuleset` contains ordered `ImportInstruction` objects, each grouping SQL statements. `ImportEngine` makes discovery results available through a relational staging source, selects the target database, executes instructions in order, and manages the import transaction.
+`ImportRuleset` contains ordered `ImportInstruction` objects. Import currently executes SQL-based instructions against a target database, using discovery results exposed through a relational staging source.
 
 The staging source exposes discovery result fields, including identifiers, node types, identities, payloads, metadata, and captures. SQL expressions can extract structured or scalar values where supported.
 
 Import can create and populate tables or apply custom transformations to an existing database. The target database must exist before the import transaction begins; the orchestrator ensures its existence.
 
-Successful imports commit. A statement failure causes rollback, and an `ImportReport` records execution outcomes when reportable execution occurs.
+Import instructions execute within a transaction. Successful imports commit; a failure causes rollback. An `ImportReport` records execution outcomes when reportable execution occurs.
 
 ### Mapping Orchestration
 
@@ -129,6 +129,8 @@ Relational constraints enforce structural integrity during execution.
 DDL statements are analyzed semantically and converted into executable actions. `CREATE TABLE` can define columns and constraints explicitly. Supported dialects can also create and populate a table from a `SELECT` query using CTAS.
 
 For CTAS, semantic analysis binds the query into a `QueryPlan`, derives destination column metadata from its `QueryColumn[]`, and combines that metadata with explicit column definitions according to dialect rules.
+
+Join plans account for outer-join nullability in their output metadata, including columns that may become null due to unmatched rows. This metadata is propagated through binding and is used by downstream consumers such as CTAS.
 
 Query output metadata does not implicitly inherit source defaults, auto-increment behavior, or constraints.
 

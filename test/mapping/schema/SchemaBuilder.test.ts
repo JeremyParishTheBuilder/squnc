@@ -7,15 +7,22 @@ import { DiscoveryIdentity } from "../../../src/mapping/discovery/DiscoveryIdent
 describe("SchemaBuilder", () => {
   it("infers nested object properties as columns", () => {
     const builder = new SchemaBuilder();
+    const columns = new Map<string, unknown>();
 
-    builder.observeObject("chainFile", {
-      chain_name: "cosmoshub",
-      codebase: {
-        git_repo: "https://example.com/repo",
+    builder.flattenObject(
+      "chainFile",
+      {
+        chain_name: "cosmoshub",
+        codebase: {
+          git_repo: "https://example.com/repo",
+        },
       },
-    });
+      columns,
+    );
 
-    const table = builder.schema.tables.get("chainFile");
+    
+    const table = builder.schema.getOrCreateTable("chainFile");
+    table.observeRow(columns);
 
     expect(table).toBeDefined();
     expect(table!.columns.has("chain_name")).toBe(true);
@@ -25,12 +32,15 @@ describe("SchemaBuilder", () => {
 
   it("infers arrays as child tables", () => {
     const builder = new SchemaBuilder();
+    const columns = new Map<string, unknown>();
 
-    builder.observeObject("chainFile", {
+    builder.flattenObject("chainFile", {
       codebase: {
         compatible_versions: ["v1", "v2"],
       },
-    });
+    }, columns);
+
+    builder.schema.getOrCreateTable("chainFile").observeRow(columns);
 
     const table = builder.schema.tables.get(
       "chainFile__codebase__compatible_versions",
@@ -44,15 +54,20 @@ describe("SchemaBuilder", () => {
 
   it("marks columns nullable when properties are missing", () => {
     const builder = new SchemaBuilder();
+    const columns = new Map<string, unknown>();
 
-    builder.observeObject("chainFile", {
+    builder.flattenObject("chainFile", {
       chain_name: "alpha",
-    });
+    }, columns);
 
-    builder.observeObject("chainFile", {
+    builder.schema.getOrCreateTable("chainFile").observeRow(columns);
+
+    builder.flattenObject("chainFile", {
       chain_name: "beta",
       website: "https://example.com",
-    });
+    }, columns);
+
+    builder.schema.getOrCreateTable("chainFile").observeRow(columns);
 
     const table = builder.schema.tables.get("chainFile");
     const website = table!.columns.get("website");
@@ -63,12 +78,15 @@ describe("SchemaBuilder", () => {
 
   it("creates a child table for an empty array", () => {
     const builder = new SchemaBuilder();
+    const columns = new Map<string, unknown>();
 
-    builder.observeObject("chainFile", {
+    builder.flattenObject("chainFile", {
       codebase: {
         compatible_versions: [],
       },
-    });
+    }, columns);
+
+    builder.schema.getOrCreateTable("chainFile").observeRow(columns);
 
     expect(
       builder.schema.tables.has(
@@ -79,15 +97,20 @@ describe("SchemaBuilder", () => {
 
   it("rejects inconsistent types for the same column", () => {
     const builder = new SchemaBuilder();
+    const columns = new Map<string, unknown>();
 
-    builder.observeObject("chainFile", {
+    builder.flattenObject("chainFile", {
       chain_id: "cosmoshub-4",
-    });
+    }, columns);
+
+    builder.schema.getOrCreateTable("chainFile").observeRow(columns);
 
     expect(() => {
-      builder.observeObject("chainFile", {
+      builder.flattenObject("chainFile", {
         chain_id: 123,
-      });
+      }, columns);
+
+      builder.schema.getOrCreateTable("chainFile").observeRow(columns);
     }).toThrow(/Incompatible types/i);
   });
 

@@ -57,14 +57,12 @@ function buildDatabase(payloads: readonly TestPayload[]) {
   const schemaBuilder = new SchemaBuilder();
   schemaBuilder.observeDiscoveryResults(
     discoveryResults,
-    ROOT_NODE_TYPE,
   );
 
   const databases = new DatabaseBuilder(
     DATABASE_NAME,
     schemaBuilder.schema,
     discoveryResults,
-    ROOT_NODE_TYPE,
   ).build(new Databases());
 
   return {
@@ -245,12 +243,6 @@ describe("Mapping::Schema::DatabaseBuilder", () => {
     });
 
     it("does not modify the input databases when construction fails", () => {
-      const schemaBuilder = new SchemaBuilder();
-
-      schemaBuilder.observeObject(ROOT_NODE_TYPE, {
-        chain_name: null,
-      });
-
       const discoveryResults = createTestDiscoveryResults([
         {
           identity: new DiscoveryIdentity(["alpha"]),
@@ -260,6 +252,9 @@ describe("Mapping::Schema::DatabaseBuilder", () => {
         },
       ]);
 
+      const schemaBuilder = new SchemaBuilder();
+      schemaBuilder.observeDiscoveryResults(discoveryResults);
+
       const initialDatabases = new Databases();
 
       expect(() => {
@@ -267,7 +262,6 @@ describe("Mapping::Schema::DatabaseBuilder", () => {
           DATABASE_NAME,
           schemaBuilder.schema,
           discoveryResults,
-          ROOT_NODE_TYPE,
         ).build(initialDatabases);
       }).toThrow(/no inferred type/i);
 
@@ -275,11 +269,6 @@ describe("Mapping::Schema::DatabaseBuilder", () => {
     });
 
     it("rejects an existing target database", () => {
-      const schemaBuilder = new SchemaBuilder();
-      schemaBuilder.observeObject(ROOT_NODE_TYPE, {
-        chain_name: "Alpha",
-      });
-
       const discoveryResults = createTestDiscoveryResults([
         {
           identity: new DiscoveryIdentity(["alpha"]),
@@ -288,6 +277,9 @@ describe("Mapping::Schema::DatabaseBuilder", () => {
           },
         },
       ]);
+
+      const schemaBuilder = new SchemaBuilder();
+      schemaBuilder.observeDiscoveryResults(discoveryResults);
 
       const initialDatabases = new Databases().create({
         name: DATABASE_NAME,
@@ -298,7 +290,6 @@ describe("Mapping::Schema::DatabaseBuilder", () => {
           DATABASE_NAME,
           schemaBuilder.schema,
           discoveryResults,
-          ROOT_NODE_TYPE,
         ).build(initialDatabases);
       }).toThrow(/already exists/i);
 

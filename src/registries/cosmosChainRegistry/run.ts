@@ -1,4 +1,3 @@
-import { col } from "../../ast/dsl.js";
 import { Dialect } from "../../dialect/Dialect.js";
 import { EngineRegistry } from "../../engine/EngineRegistry.js";
 import type { PostgresInputBatch } from "../../input/PostgresInputBatch.js";

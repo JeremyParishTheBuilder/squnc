@@ -6,6 +6,7 @@ import type { DiscoveryIdentity } from "../discovery/DiscoveryIdentity.js";
 import type { DatabaseSchema } from "./DatabaseSchema.js";
 import type { StructuredValue } from "../value/StructuredValue.js";
 import { SQL_JSON, SQL_VARCHAR } from "../../types/SqlType.js";
+import type { DiscoveryResultId } from "../discovery/DiscoveryResult.js";
 
 const IDENTITY_COLUMN = "identity";
 const PARENT_NODE_TYPE_COLUMN = "parentNodeType";
@@ -78,21 +79,43 @@ export class DatabaseBuilder {
     }
 
     // Materialize rows from the already-discovered payloads.
+    // const rowsByTable = new Map<string, RowValues[]>();
+
+    // for (const result of this.discoveryResults.getAll()) {
+    //   const value = result.value;
+
+    //   if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    //     continue;
+    //   }
+
+    //   this.appendObjectRow(
+    //     result.nodeType,
+    //     value as Record<string, unknown>,
+    //     result.identity,
+    //     undefined,
+    //     rowsByTable,
+    //   );
+    // }
+
+    // Materialize rows from the already-discovered results.
     const rowsByTable = new Map<string, RowValues[]>();
 
     for (const result of this.discoveryResults.getAll()) {
       const value = result.value;
 
-      if (value === null || typeof value !== "object" || Array.isArray(value)) {
-        continue;
-      }
+      const payload =
+        value !== null && typeof value === "object" && !Array.isArray(value)
+          ? (value as Record<string, unknown>)
+          : {};
 
       this.appendObjectRow(
         result.nodeType,
-        value as Record<string, unknown>,
+        payload,
         result.identity,
         undefined,
         rowsByTable,
+        result.resultId,
+        result.parentResultId ?? null,
       );
     }
 
@@ -154,10 +177,20 @@ export class DatabaseBuilder {
     identity: DiscoveryIdentity,
     parent: ParentRow | undefined,
     rowsByTable: Map<string, RowValues[]>,
+    resultId?: DiscoveryResultId,
+    parentResultId?: DiscoveryResultId | null,
   ): void {
     const row: RowValues = new Map();
 
     row.set(IDENTITY_COLUMN, [...identity.parts] as StructuredValue);
+
+    if (resultId !== undefined) {
+      row.set("resultId", resultId as ColumnInput);
+    }
+
+    if (parentResultId !== undefined) {
+      row.set("parentResultId", parentResultId as ColumnInput);
+    }
 
     if (parent !== undefined) {
       row.set(PARENT_NODE_TYPE_COLUMN, parent.nodeType);
