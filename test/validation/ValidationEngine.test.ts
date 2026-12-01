@@ -19,16 +19,20 @@ describe("ValidationEngine::validate", () => {
 
     sql.begin().execute();
 
-    sql.createTable(...createTableTestSpec("Users", {
-      Id: {
-        type: SQL_DECIMAL,
-        nullable: false,
-      },
-      Name: {
-        type: SQL_VARCHAR,
-        nullable: false,
-      },
-    })).execute();
+    sql
+      .createTable(
+        ...createTableTestSpec("Users", {
+          Id: {
+            type: SQL_DECIMAL,
+            nullable: false,
+          },
+          Name: {
+            type: SQL_VARCHAR,
+            nullable: false,
+          },
+        }),
+      )
+      .execute();
 
     sql
       .insertInto("Users", ["Id", "Name"])
@@ -52,10 +56,10 @@ describe("ValidationEngine::validate", () => {
     });
 
     const ruleset = () => {
-      return ValidationRuleset
-      .create({ name: "User Validation" })
-      .withRule(rule);
-    }
+      return ValidationRuleset.create({ name: "User Validation" }).withRule(
+        rule,
+      );
+    };
 
     const report = ValidationEngine.validate({
       engine,
@@ -80,16 +84,20 @@ describe("ValidationEngine::validate", () => {
 
     sql.begin().execute();
 
-    sql.createTable(...createTableTestSpec("Users", {
-      Id: {
-        type: SQL_DECIMAL,
-        nullable: false,
-      },
-      Name: {
-        type: SQL_VARCHAR,
-        nullable: false,
-      },
-    })).execute();
+    sql
+      .createTable(
+        ...createTableTestSpec("Users", {
+          Id: {
+            type: SQL_DECIMAL,
+            nullable: false,
+          },
+          Name: {
+            type: SQL_VARCHAR,
+            nullable: false,
+          },
+        }),
+      )
+      .execute();
 
     sql
       .insertInto("Users", ["Id", "Name"])
@@ -100,7 +108,6 @@ describe("ValidationEngine::validate", () => {
       .execute();
 
     sql.commit().execute();
-
 
     const rule = new ValidationRule({
       name: "Unique User IDs",
@@ -113,11 +120,11 @@ describe("ValidationEngine::validate", () => {
       ],
     });
 
-     const ruleset = () => {
-      return ValidationRuleset
-      .create({ name: "User Validation" })
-      .withRule(rule);
-     }
+    const ruleset = () => {
+      return ValidationRuleset.create({ name: "User Validation" }).withRule(
+        rule,
+      );
+    };
 
     const report = ValidationEngine.validate({
       engine,
@@ -152,19 +159,20 @@ describe("ValidationEngine::validate", () => {
 
     sql.begin().execute();
 
-    sql.createTable(...createTableTestSpec("Users", {
-      Id: {
-        type: SQL_DECIMAL,
-        nullable: false,
-      },
-    })).execute();
+    sql
+      .createTable(
+        ...createTableTestSpec("Users", {
+          Id: {
+            type: SQL_DECIMAL,
+            nullable: false,
+          },
+        }),
+      )
+      .execute();
 
     sql
       .insertInto("Users", ["Id"])
-      .values([
-        [1],
-        [-1],
-      ])
+      .values([[1], [-1]])
       .execute();
 
     sql.commit().execute();
@@ -175,18 +183,16 @@ describe("ValidationEngine::validate", () => {
         sql
           .alterTable("Users")
           .addConstraint("PositiveUserIds")
-          .check(
-            col("Id").gt(0),
-          )
+          .check(col("Id").gt(0))
           .asConstraintStatement(),
       ],
     });
 
-     const ruleset = () => {
-      return ValidationRuleset
-      .create({ name: "User Validation" })
-      .withRule(rule);
-     }
+    const ruleset = () => {
+      return ValidationRuleset.create({ name: "User Validation" }).withRule(
+        rule,
+      );
+    };
 
     const report = ValidationEngine.validate({
       engine,
@@ -222,33 +228,37 @@ describe("ValidationEngine::validate", () => {
 
     sql.begin().execute();
 
-    sql.createTable(...createTableTestSpec("Users", {
-      Id: {
-        type: SQL_DECIMAL,
-        nullable: false,
-        primaryKey: true,
-      },
-    })).execute();
+    sql
+      .createTable(
+        ...createTableTestSpec("Users", {
+          Id: {
+            type: SQL_DECIMAL,
+            nullable: false,
+            primaryKey: true,
+          },
+        }),
+      )
+      .execute();
 
-    sql.createTable(...createTableTestSpec("Orders", {
-      UserId: {
-        type: SQL_DECIMAL,
-        nullable: false,
-      },
-    })).execute();
+    sql
+      .createTable(
+        ...createTableTestSpec("Orders", {
+          UserId: {
+            type: SQL_DECIMAL,
+            nullable: false,
+          },
+        }),
+      )
+      .execute();
 
     sql
       .insertInto("Users", ["Id"])
-      .values([
-        [1],
-      ])
+      .values([[1]])
       .execute();
 
     sql
       .insertInto("Orders", ["UserId"])
-      .values([
-        [999],
-      ])
+      .values([[999]])
       .execute();
 
     sql.commit().execute();
@@ -265,11 +275,11 @@ describe("ValidationEngine::validate", () => {
       ],
     });
 
-     const ruleset = () => {
-      return ValidationRuleset
-      .create({ name: "Order Validation" })
-      .withRule(rule);
-     }
+    const ruleset = () => {
+      return ValidationRuleset.create({ name: "Order Validation" }).withRule(
+        rule,
+      );
+    };
 
     const report = ValidationEngine.validate({
       engine,
@@ -304,16 +314,20 @@ describe("ValidationEngine::validate", () => {
 
     sql.begin().execute();
 
-    sql.createTable(...createTableTestSpec("Users", {
-      Id: {
-        type: SQL_DECIMAL,
-        nullable: false,
-      },
-      Name: {
-        type: SQL_VARCHAR,
-        nullable: false,
-      },
-    })).execute();
+    sql
+      .createTable(
+        ...createTableTestSpec("Users", {
+          Id: {
+            type: SQL_DECIMAL,
+            nullable: false,
+          },
+          Name: {
+            type: SQL_VARCHAR,
+            nullable: false,
+          },
+        }),
+      )
+      .execute();
 
     sql
       .insertInto("Users", ["Id", "Name"])
@@ -347,12 +361,11 @@ describe("ValidationEngine::validate", () => {
       ],
     });
 
-     const ruleset = () => {
-      return ValidationRuleset
-      .create({ name: "User Validation" })
-      .withRule(passingRule)
-      .withRule(failingRule);
-     }
+    const ruleset = () => {
+      return ValidationRuleset.create({ name: "User Validation" })
+        .withRule(passingRule)
+        .withRule(failingRule);
+    };
 
     const report = ValidationEngine.validate({
       engine,
@@ -384,16 +397,20 @@ describe("ValidationEngine::validate", () => {
 
     sql.begin().execute();
 
-    sql.createTable(...createTableTestSpec("Users", {
-      Id: {
-        type: SQL_DECIMAL,
-        nullable: false,
-      },
-      Name: {
-        type: SQL_VARCHAR,
-        nullable: false,
-      },
-    })).execute();
+    sql
+      .createTable(
+        ...createTableTestSpec("Users", {
+          Id: {
+            type: SQL_DECIMAL,
+            nullable: false,
+          },
+          Name: {
+            type: SQL_VARCHAR,
+            nullable: false,
+          },
+        }),
+      )
+      .execute();
 
     sql
       .insertInto("Users", ["Id", "Name"])
@@ -422,11 +439,11 @@ describe("ValidationEngine::validate", () => {
       ],
     });
 
-     const ruleset = () => {
-      return ValidationRuleset
-      .create({ name: "User Validation" })
-      .withRule(rule);
-     }
+    const ruleset = () => {
+      return ValidationRuleset.create({ name: "User Validation" }).withRule(
+        rule,
+      );
+    };
 
     const report = ValidationEngine.validate({
       engine,
@@ -438,9 +455,7 @@ describe("ValidationEngine::validate", () => {
     expect(report.violationCount).toBe(1);
     expect(report.violations[0].participants).toHaveLength(2);
 
-    expect(
-      report.violations[0].participants[0].columnNames,
-    ).toEqual(["Id"]);
+    expect(report.violations[0].participants[0].columnNames).toEqual(["Id"]);
   });
 
   it("stops evaluating statements after the first violation", () => {
@@ -453,16 +468,20 @@ describe("ValidationEngine::validate", () => {
 
     sql.begin().execute();
 
-    sql.createTable(...createTableTestSpec("Users", {
-      Id: {
-        type: SQL_DECIMAL,
-        nullable: false,
-      },
-      Name: {
-        type: SQL_VARCHAR,
-        nullable: false,
-      },
-    })).execute();
+    sql
+      .createTable(
+        ...createTableTestSpec("Users", {
+          Id: {
+            type: SQL_DECIMAL,
+            nullable: false,
+          },
+          Name: {
+            type: SQL_VARCHAR,
+            nullable: false,
+          },
+        }),
+      )
+      .execute();
 
     sql
       .insertInto("Users", ["Id", "Name"])
@@ -491,11 +510,11 @@ describe("ValidationEngine::validate", () => {
       ],
     });
 
-     const ruleset = () => {
-      return ValidationRuleset
-      .create({ name: "User Validation" })
-      .withRule(rule);
-     }
+    const ruleset = () => {
+      return ValidationRuleset.create({ name: "User Validation" }).withRule(
+        rule,
+      );
+    };
 
     const report = ValidationEngine.validate({
       engine,
@@ -524,19 +543,20 @@ describe("ValidationEngine::validate", () => {
 
     sql.begin().execute();
 
-    sql.createTable(...createTableTestSpec("Users", {
-      Id: {
-        type: SQL_DECIMAL,
-        nullable: false,
-      },
-    })).execute();
+    sql
+      .createTable(
+        ...createTableTestSpec("Users", {
+          Id: {
+            type: SQL_DECIMAL,
+            nullable: false,
+          },
+        }),
+      )
+      .execute();
 
     sql
       .insertInto("Users", ["Id"])
-      .values([
-        [1],
-        [2],
-      ])
+      .values([[1], [2]])
       .execute();
 
     sql.commit().execute();
@@ -552,11 +572,11 @@ describe("ValidationEngine::validate", () => {
       ],
     });
 
-     const ruleset = () => {
-      return ValidationRuleset
-      .create({ name: "User Validation" })
-      .withRule(rule);
-     }
+    const ruleset = () => {
+      return ValidationRuleset.create({ name: "User Validation" }).withRule(
+        rule,
+      );
+    };
 
     const firstReport = ValidationEngine.validate({
       engine,
@@ -585,12 +605,16 @@ describe("ValidationEngine::validate", () => {
 
     sql.begin().execute();
 
-    sql.createTable(...createTableTestSpec("Users", {
-      Id: {
-        type: SQL_DECIMAL,
-        nullable: false,
-      },
-    })).execute();
+    sql
+      .createTable(
+        ...createTableTestSpec("Users", {
+          Id: {
+            type: SQL_DECIMAL,
+            nullable: false,
+          },
+        }),
+      )
+      .execute();
 
     sql.commit().execute();
 
@@ -605,11 +629,11 @@ describe("ValidationEngine::validate", () => {
       ],
     });
 
-     const ruleset = () => {
-      return ValidationRuleset
-      .create({ name: "User Validation" })
-      .withRule(rule);
-     }
+    const ruleset = () => {
+      return ValidationRuleset.create({ name: "User Validation" }).withRule(
+        rule,
+      );
+    };
 
     expect(() =>
       ValidationEngine.validate({
@@ -632,27 +656,26 @@ describe("ValidationEngine::validate participants", () => {
 
     sql.begin().execute();
 
-    sql.createTable(...createTableTestSpec("Users", {
-      Id: {
-        type: SQL_DECIMAL,
-        nullable: false,
-      },
-    })).execute();
+    sql
+      .createTable(
+        ...createTableTestSpec("Users", {
+          Id: {
+            type: SQL_DECIMAL,
+            nullable: false,
+          },
+        }),
+      )
+      .execute();
 
     sql
       .insertInto("Users", ["Id"])
-      .values([
-        [1],
-        [-1],
-      ])
+      .values([[1], [-1]])
       .execute();
 
     sql.commit().execute();
 
-     const ruleset = (sql: PostgresInputBatch) => {
-      return ValidationRuleset
-      .create({ name: "User Validation" })
-      .withRule({
+    const ruleset = (sql: PostgresInputBatch) => {
+      return ValidationRuleset.create({ name: "User Validation" }).withRule({
         name: "Positive IDs",
         statements: [
           sql
@@ -662,7 +685,7 @@ describe("ValidationEngine::validate participants", () => {
             .asConstraintStatement(),
         ],
       });
-    }
+    };
 
     const report = ValidationEngine.validate({
       engine,
@@ -692,27 +715,26 @@ describe("ValidationEngine::validate participants", () => {
 
     sql.begin().execute();
 
-    sql.createTable(...createTableTestSpec("Users", {
-      Id: {
-        type: SQL_DECIMAL,
-        nullable: false,
-      },
-    })).execute();
+    sql
+      .createTable(
+        ...createTableTestSpec("Users", {
+          Id: {
+            type: SQL_DECIMAL,
+            nullable: false,
+          },
+        }),
+      )
+      .execute();
 
     sql
       .insertInto("Users", ["Id"])
-      .values([
-        [1],
-        [1],
-      ])
+      .values([[1], [1]])
       .execute();
 
     sql.commit().execute();
 
     const ruleset = (sql: PostgresInputBatch) => {
-      return ValidationRuleset
-      .create({ name: "User Validation" })
-      .withRule({
+      return ValidationRuleset.create({ name: "User Validation" }).withRule({
         name: "Unique IDs",
         statements: [
           sql
@@ -722,7 +744,7 @@ describe("ValidationEngine::validate participants", () => {
             .asConstraintStatement(),
         ],
       });
-    }
+    };
 
     const report = ValidationEngine.validate({
       engine,
@@ -763,42 +785,45 @@ describe("ValidationEngine::validate participants", () => {
 
     sql.begin().execute();
 
-    sql.createTable(...createTableTestSpec("Parents", {
-      Id: {
-        type: SQL_DECIMAL,
-        nullable: false,
-        primaryKey: true,
-      },
-    })).execute();
+    sql
+      .createTable(
+        ...createTableTestSpec("Parents", {
+          Id: {
+            type: SQL_DECIMAL,
+            nullable: false,
+            primaryKey: true,
+          },
+        }),
+      )
+      .execute();
 
-    sql.createTable(...createTableTestSpec("Children", {
-      ParentId: {
-        type: SQL_DECIMAL,
-        nullable: false,
-      },
-    })).execute();
+    sql
+      .createTable(
+        ...createTableTestSpec("Children", {
+          ParentId: {
+            type: SQL_DECIMAL,
+            nullable: false,
+          },
+        }),
+      )
+      .execute();
 
     sql
       .insertInto("Parents", ["Id"])
-      .values([
-        [1],
-      ])
+      .values([[1]])
       .execute();
 
     sql
       .insertInto("Children", ["ParentId"])
-      .values([
-        [1],
-        [999],
-      ])
+      .values([[1], [999]])
       .execute();
 
     sql.commit().execute();
 
     const ruleset = (sql: PostgresInputBatch) => {
-      return ValidationRuleset
-      .create({ name: "Relationship Validation" })
-      .withRule({
+      return ValidationRuleset.create({
+        name: "Relationship Validation",
+      }).withRule({
         name: "Valid Parent References",
         statements: [
           sql
@@ -809,7 +834,7 @@ describe("ValidationEngine::validate participants", () => {
             .asConstraintStatement(),
         ],
       });
-    }
+    };
 
     const report = ValidationEngine.validate({
       engine,
@@ -846,26 +871,26 @@ describe("ValidationEngine::validate rule evaluation", () => {
 
     sql.begin().execute();
 
-    sql.createTable(...createTableTestSpec("Users", {
-      Id: {
-        type: SQL_DECIMAL,
-        nullable: false,
-      },
-    })).execute();
+    sql
+      .createTable(
+        ...createTableTestSpec("Users", {
+          Id: {
+            type: SQL_DECIMAL,
+            nullable: false,
+          },
+        }),
+      )
+      .execute();
 
     sql
       .insertInto("Users", ["Id"])
-      .values([
-        [-1],
-      ])
+      .values([[-1]])
       .execute();
 
     sql.commit().execute();
 
     const ruleset = (sql: PostgresInputBatch) => {
-      return ValidationRuleset
-      .create({ name: "User Validation" })
-      .withRule({
+      return ValidationRuleset.create({ name: "User Validation" }).withRule({
         name: "User Constraints",
         statements: [
           sql
@@ -881,7 +906,7 @@ describe("ValidationEngine::validate rule evaluation", () => {
             .asConstraintStatement(),
         ],
       });
-    }
+    };
 
     const report = ValidationEngine.validate({
       engine,
@@ -905,19 +930,20 @@ it("does not modify committed database state", () => {
 
   sql.begin().execute();
 
-  sql.createTable(...createTableTestSpec("Users", {
-    Id: {
-      type: SQL_DECIMAL,
-      nullable: false,
-    },
-  })).execute();
+  sql
+    .createTable(
+      ...createTableTestSpec("Users", {
+        Id: {
+          type: SQL_DECIMAL,
+          nullable: false,
+        },
+      }),
+    )
+    .execute();
 
   sql
     .insertInto("Users", ["Id"])
-    .values([
-      [1],
-      [1],
-    ])
+    .values([[1], [1]])
     .execute();
 
   sql.commit().execute();
@@ -926,9 +952,7 @@ it("does not modify committed database state", () => {
   const tableBefore = databaseBefore.tables.requireByName("Users");
 
   const ruleset = (sql: PostgresInputBatch) => {
-      return ValidationRuleset
-    .create({ name: "User Validation" })
-    .withRule({
+    return ValidationRuleset.create({ name: "User Validation" }).withRule({
       name: "Unique IDs",
       statements: [
         sql
@@ -938,7 +962,7 @@ it("does not modify committed database state", () => {
           .asConstraintStatement(),
       ],
     });
-  }
+  };
 
   const report = ValidationEngine.validate({
     engine,
@@ -967,19 +991,21 @@ it("propagates unexpected errors", () => {
 
   sql.begin().execute();
 
-  sql.createTable(...createTableTestSpec("Users", {
-    Id: {
-      type: SQL_DECIMAL,
-      nullable: false,
-    },
-  })).execute();
+  sql
+    .createTable(
+      ...createTableTestSpec("Users", {
+        Id: {
+          type: SQL_DECIMAL,
+          nullable: false,
+        },
+      }),
+    )
+    .execute();
 
   sql.commit().execute();
 
   const ruleset = (sql: PostgresInputBatch) => {
-    return ValidationRuleset
-    .create({ name: "User Validation" })
-    .withRule({
+    return ValidationRuleset.create({ name: "User Validation" }).withRule({
       name: "Missing Table",
       statements: [
         sql
@@ -989,7 +1015,7 @@ it("propagates unexpected errors", () => {
           .asConstraintStatement(),
       ],
     });
-  }
+  };
 
   expect(() =>
     ValidationEngine.validate({

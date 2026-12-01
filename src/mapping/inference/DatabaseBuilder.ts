@@ -7,6 +7,9 @@ import type { DatabaseSchema } from "./DatabaseSchema.js";
 import type { StructuredValue } from "../value/StructuredValue.js";
 import { SQL_JSON, SQL_VARCHAR } from "../../types/SqlType.js";
 import type { DiscoveryResultId } from "../discovery/DiscoveryResult.js";
+import type { TableSchema } from "./TableSchema.js";
+import type { Database } from "../../relational/Database.js";
+import type { InferOptions } from "../import/inferOptions.js";
 
 const IDENTITY_COLUMN = "identity";
 const PARENT_NODE_TYPE_COLUMN = "parentNodeType";
@@ -26,81 +29,86 @@ export class DatabaseBuilder {
     private readonly discoveryResults: DiscoveryResults,
   ) {}
 
-  build(databases: Databases): Databases {
-    if (databases.getByName(this.databaseName)) {
-      throw new Error(`Database '${this.databaseName}' already exists.`);
+  buildTable(
+    databases: Databases,
+    nodeType: string,
+    options?: InferOptions,
+  ): Databases {
+    let database = databases.requireByName(this.databaseName);
+    const selectedTables = this.selectTablesForNodeType(nodeType);
+
+    // Fail before making changes if any selected table already exists.
+    for (const tableSchema of selectedTables) {
+      if (database.tables.getByName(tableSchema.name)) {
+        throw new Error(
+          `Table '${tableSchema.name}' already exists in ` +
+            `database '${this.databaseName}'.`,
+        );
+      }
     }
 
-    this.validateStructuralColumns();
+    // Validate only the selected schema.
+    this.validateStructuralColumns(selectedTables);
 
-    const updatedDatabases = databases.create({
-      name: this.databaseName,
-    });
+    // Create the selected tables and their columns.
+    database = this.createTables(database, selectedTables, options);
 
-    let database = updatedDatabases.requireByName(this.databaseName);
+    // Materialize only the DiscoveryResults for this nodeType.
+    const rowsByTable = this.materializeRows(selectedTables, nodeType);
 
-    // Create all tables and columns before inserting any rows.
-    for (const tableSchema of this.schema.tables.values()) {
-      database = database.createTable({
-        name: tableSchema.name,
-      });
+    // Insert the resulting rows.
+    database = this.insertRows(database, rowsByTable, options);
 
-      let table = database.tables.requireByName(tableSchema.name);
+    // Return the updated database collection.
+    return databases.update(database);
+  }
 
-      for (const columnSchema of tableSchema.columns.values()) {
-        table = table.createColumn({
-          name: columnSchema.name,
-          type: columnSchema.requireType(),
-          nullable: columnSchema.nullable,
-        });
-      }
+  private selectTablesForNodeType(nodeType: string): TableSchema[] {
+    const root = this.schema.tables.get(nodeType);
 
-      table = table.createColumn({
-        name: IDENTITY_COLUMN,
-        type: SQL_JSON,
-        nullable: false,
-      });
-
-      if (tableSchema.parentTableName !== undefined) {
-        table = table.createColumn({
-          name: PARENT_NODE_TYPE_COLUMN,
-          type: SQL_VARCHAR,
-          nullable: false,
-        });
-
-        table = table.createColumn({
-          name: PARENT_IDENTITY_COLUMN,
-          type: SQL_JSON,
-          nullable: false,
-        });
-      }
-
-      database = database.updateTable(table);
+    if (!root) {
+      throw new Error(`No inferred schema exists for nodeType '${nodeType}'.`);
     }
 
-    // Materialize rows from the already-discovered payloads.
-    // const rowsByTable = new Map<string, RowValues[]>();
+    const selected = new Set<string>([nodeType]);
 
-    // for (const result of this.discoveryResults.getAll()) {
-    //   const value = result.value;
+    let changed = true;
 
-    //   if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    //     continue;
-    //   }
+    while (changed) {
+      changed = false;
 
-    //   this.appendObjectRow(
-    //     result.nodeType,
-    //     value as Record<string, unknown>,
-    //     result.identity,
-    //     undefined,
-    //     rowsByTable,
-    //   );
-    // }
+      for (const table of this.schema.tables.values()) {
+        if (
+          table.parentTableName !== undefined &&
+          selected.has(table.parentTableName) &&
+          !selected.has(table.name)
+        ) {
+          selected.add(table.name);
+          changed = true;
+        }
+      }
+    }
 
-    // Materialize rows from the already-discovered results.
+    return [...this.schema.tables.values()].filter((table) =>
+      selected.has(table.name),
+    );
+  }
+
+  private materializeRows(
+    selectedTables: readonly TableSchema[],
+    nodeType: string,
+  ): Map<string, RowValues[]> {
+    const selectedTableNames = new Set(
+      selectedTables.map((table) => table.name),
+    );
+
     const rowsByTable = new Map<string, RowValues[]>();
 
     for (const result of this.discoveryResults.getAll()) {
+      if (result.nodeType !== nodeType) {
+        continue;
+      }
+
       const value = result.value;
 
       const payload =
@@ -119,7 +127,68 @@ export class DatabaseBuilder {
       );
     }
 
-    // Bind column names to IDs and insert all rows.
+    for (const tableName of rowsByTable.keys()) {
+      if (!selectedTableNames.has(tableName)) {
+        throw new Error(
+          `Materialized table '${tableName}' is outside the selected schema.`,
+        );
+      }
+    }
+
+    return rowsByTable;
+  }
+
+  private createTables(
+    database: Database,
+    selectedTables: readonly TableSchema[],
+    options?: InferOptions,
+  ): Database {
+    for (const tableSchema of selectedTables) {
+      database = database.createTable({
+        name: tableSchema.name,
+      });
+
+      let table = database.tables.requireByName(tableSchema.name);
+
+      for (const columnSchema of tableSchema.columns.values()) {
+        table = table.createColumn({
+          name: this.columnName(columnSchema.name, options),
+          type: columnSchema.requireType(),
+          nullable: columnSchema.nullable,
+        });
+      }
+
+      table = table.createColumn({
+        name: this.columnName(IDENTITY_COLUMN, options),
+        type: SQL_JSON,
+        nullable: false,
+      });
+
+      if (tableSchema.parentTableName !== undefined) {
+        table = table.createColumn({
+          name: this.columnName(PARENT_NODE_TYPE_COLUMN, options),
+          type: SQL_VARCHAR,
+          nullable: false,
+        });
+
+        table = table.createColumn({
+          name: this.columnName(PARENT_IDENTITY_COLUMN, options),
+          type: SQL_JSON,
+          nullable: false,
+        });
+      }
+
+      database = database.updateTable(table);
+    }
+
+    return database;
+  }
+
+  private insertRows(
+    database: Database,
+    rowsByTable: Map<string, RowValues[]>,
+    options?: InferOptions,
+  ): Database {
     for (const [tableName, rows] of rowsByTable) {
       const table = database.tables.requireByName(tableName);
 
@@ -127,7 +196,11 @@ export class DatabaseBuilder {
         const insert = new Map<ColumnId, ColumnInput>();
 
         for (const column of table.columns.values()) {
-          const value = row.has(column.name) ? row.get(column.name)! : null;
+          const originalName = options?.prefixColumns
+            ? column.name.slice(options.prefixColumns.length)
+            : column.name;
+
+          const value = row.has(originalName) ? row.get(originalName)! : null;
 
           insert.set(column.id, value);
         }
@@ -138,11 +211,65 @@ export class DatabaseBuilder {
       database = database.addRows(tableName, inserts);
     }
 
+    return database;
+  }
+
+  private mergeRows(
+    target: Map<string, RowValues[]>,
+    source: Map<string, RowValues[]>,
+  ): void {
+    for (const [tableName, rows] of source) {
+      const existing = target.get(tableName);
+
+      if (existing) {
+        existing.push(...rows);
+      } else {
+        target.set(tableName, rows);
+      }
+    }
+  }
+
+  build(databases: Databases): Databases {
+    if (databases.getByName(this.databaseName)) {
+      throw new Error(`Database '${this.databaseName}' already exists.`);
+    }
+
+    const schemaTables = [...this.schema.tables.values()];
+
+    this.validateStructuralColumns(schemaTables);
+
+    const updatedDatabases = databases.create({
+      name: this.databaseName,
+    });
+
+    let database = updatedDatabases.requireByName(this.databaseName);
+
+    database = this.createTables(database, schemaTables);
+
+    const rowsByTable = new Map<string, RowValues[]>();
+
+    const rootTables = schemaTables.filter(
+      (table) => table.parentTableName === undefined,
+    );
+
+    for (const rootTable of rootTables) {
+      const selectedTable = this.selectTablesForNodeType(rootTable.name);
+
+      const rootRows = this.materializeRows(selectedTable, rootTable.name);
+
+      this.mergeRows(rowsByTable, rootRows);
+    }
+
+    // Bind column names to IDs and insert all rows.
+    database = this.insertRows(database, rowsByTable);
+
     return updatedDatabases.update(database);
   }
 
-  private validateStructuralColumns(): void {
-    for (const table of this.schema.tables.values()) {
+  private validateStructuralColumns(
+    selectedTables: readonly TableSchema[],
+  ): void {
+    for (const table of selectedTables) {
       const reserved = [
         IDENTITY_COLUMN,
         ...(table.parentTableName !== undefined
@@ -169,6 +296,10 @@ export class DatabaseBuilder {
         );
       }
     }
+  }
+
+  private columnName(name: string, options?: InferOptions): string {
+    return options?.prefixColumns ? `${options.prefixColumns}${name}` : name;
   }
 
   private appendObjectRow(
@@ -205,19 +336,30 @@ export class DatabaseBuilder {
       values: unknown[];
     }[] = [];
 
+    const inferredTable = this.schema.tables.get(tableName);
+
+    if (!inferredTable) {
+      throw new Error(`No inferred table '${tableName}' exists.`);
+    }
+
     const visit = (
       current: Record<string, unknown>,
       path: readonly string[] = [],
     ): void => {
       for (const [key, value] of Object.entries(current)) {
         const childPath = [...path, key];
+        const columnName = childPath.join("__");
 
         if (Array.isArray(value)) {
-          arrays.push({
-            tableName: [tableName, ...childPath].join("__"),
-            sourcePath: [...childPath],
-            values: value,
-          });
+          const childTableName = [tableName, ...childPath].join("__");
+
+          if (this.schema.tables.has(childTableName)) {
+            arrays.push({
+              tableName: [tableName, ...childPath].join("__"),
+              sourcePath: [...childPath],
+              values: value,
+            });
+          }
 
           continue;
         }
@@ -228,7 +370,9 @@ export class DatabaseBuilder {
           continue;
         }
 
-        row.set(childPath.join("__"), value as ColumnInput);
+        if (inferredTable.columns.has(columnName)) {
+          row.set(childPath.join("__"), value as ColumnInput);
+        }
       }
     };
 

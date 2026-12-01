@@ -1,15 +1,14 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from "vitest";
 import {
   buildDatabase,
   createColumnTestSpec,
-  createForeignKeyTestSpec_Database
-} from '../utils/buildSchema.js';
-import { SQL_DECIMAL } from '../../src/types/SqlType.js';
+  createForeignKeyTestSpec_Database,
+} from "../utils/buildSchema.js";
+import { SQL_DECIMAL } from "../../src/types/SqlType.js";
 
-describe('Database::removeTable', () => {
-  it('removes a table from the database', () => {
-    const database = buildDatabase()
-      .createTable({name: "T1"});
+describe("Database::removeTable", () => {
+  it("removes a table from the database", () => {
+    const database = buildDatabase().createTable({ name: "T1" });
 
     const updated = database.removeTable("T1");
 
@@ -18,9 +17,8 @@ describe('Database::removeTable', () => {
     }).toThrow();
   });
 
-  it('does not mutate original database (immutability)', () => {
-    const database = buildDatabase()
-      .createTable({name: "T1"});
+  it("does not mutate original database (immutability)", () => {
+    const database = buildDatabase().createTable({ name: "T1" });
 
     const updated = database.removeTable("T1");
 
@@ -31,29 +29,33 @@ describe('Database::removeTable', () => {
     }).toThrow();
   });
 
-  it('throws when table is referenced by a foreign key', () => {
+  it("throws when table is referenced by a foreign key", () => {
     const database = buildDatabase()
-      .createTable({name: "Users"})
-      .createTable({name: "Posts"});
-      
-    const users = database.tables.requireByName("Users")
-      .createColumn(createColumnTestSpec({
-        name: "Id",
-        type: SQL_DECIMAL,
-        nullable: false,
-      }))
+      .createTable({ name: "Users" })
+      .createTable({ name: "Posts" });
+
+    const users = database.tables
+      .requireByName("Users")
+      .createColumn(
+        createColumnTestSpec({
+          name: "Id",
+          type: SQL_DECIMAL,
+          nullable: false,
+        }),
+      )
       .createIndex({
         name: "PK_Users",
         columns: ["Id"],
         unique: true,
       });
 
-    const posts = database.tables.requireByName("Posts")
-      .createColumn(createColumnTestSpec({
+    const posts = database.tables.requireByName("Posts").createColumn(
+      createColumnTestSpec({
         name: "UserId",
         type: SQL_DECIMAL,
         nullable: false,
-      }));
+      }),
+    );
 
     const updated = database
       .updateTable(users)
@@ -66,8 +68,8 @@ describe('Database::removeTable', () => {
           reverseIndex: "FKRI_Posts",
           parentTable: "Users",
           parentColumns: ["Id"],
-        }
-      ));
+        }),
+      );
 
     expect(() => {
       updated.removeTable("Users");

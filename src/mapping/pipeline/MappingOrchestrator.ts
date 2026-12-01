@@ -8,8 +8,8 @@ import type { DiscoveryResults } from "../discovery/DiscoveryResults.js";
 import type { DiscoveryRoot } from "../discovery/DiscoveryRoot.js";
 import { ImportEngine, type ImportEngineSpec } from "../import/ImportEngine.js";
 import type { ImportReport } from "../import/ImportReport.js";
-import { DatabaseBuilder } from "../schema/DatabaseBuilder.js";
-import { SchemaBuilder } from "../schema/SchemaBuilder.js";
+import { DatabaseBuilder } from "../inference/DatabaseBuilder.js";
+import { SchemaBuilder } from "../inference/SchemaBuilder.js";
 
 export type MappingImportSpec<
   TInputBatch extends PublicInputBatch = PublicInputBatch,

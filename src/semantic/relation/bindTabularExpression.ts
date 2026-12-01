@@ -62,16 +62,23 @@ function bindTableReference(
   const tableNode = source.source;
   assertTableReferenceNode(tableNode);
 
-  const qualifiedName = tableNode.name;
-  const separatorIndex = qualifiedName.indexOf(".");
+  const qualifiedTableReference = tableNode.name;
+  const separatorIndex = qualifiedTableReference.indexOf(".");
+
+  const dbName =
+    separatorIndex === -1
+      ? semantic.ctx.requireDatabase().name
+      : qualifiedTableReference.slice(0, separatorIndex);
+
+  const tableName =
+    separatorIndex === -1
+      ? qualifiedTableReference
+      : qualifiedTableReference.slice(separatorIndex + 1);
 
   const table =
     separatorIndex === -1
-      ? semantic.ctx.requireTable(qualifiedName)
-      : semantic.ctx.requireTable(
-          qualifiedName.slice(separatorIndex + 1),
-          qualifiedName.slice(0, separatorIndex),
-        );
+      ? semantic.ctx.requireTable(tableName)
+      : semantic.ctx.requireTable(tableName, dbName);
 
   return {
     plan: {
@@ -80,7 +87,8 @@ function bindTableReference(
     },
     relations: [
       {
-        name: source.alias ?? qualifiedName,
+        databaseName: dbName,
+        name: source.alias ?? table.name,
         columns: relationColumnsFromTable(table),
       },
     ],

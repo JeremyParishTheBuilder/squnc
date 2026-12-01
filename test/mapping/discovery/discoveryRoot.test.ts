@@ -1,14 +1,14 @@
-import { describe, it, expect } from 'vitest';
-import { DiscoveryResults } from '../../../src/mapping/discovery/DiscoveryResults.js';
+import { describe, it, expect } from "vitest";
+import { DiscoveryResults } from "../../../src/mapping/discovery/DiscoveryResults.js";
 
-import { DiscoveryRoot } from '../../../src/mapping/discovery/DiscoveryRoot.js';
-import { DiscoveryNode } from '../../../src/mapping/discovery/DiscoveryNode.js';
-import { Directory } from '../../../src/mapping/discovery/nodejs/Directory.js';
-import { DirectoryNavigator } from '../../../src/mapping/discovery/navigation/DirectoryNavigator.js';
-import { SelfNavigator } from '../../../src/mapping/discovery/navigation/SelfNavigator.js';
-import { FsDiscoverySource } from '../../../src/mapping/discovery/nodejs/FsDiscoverySource.js';
-import type { FsObject } from '../../../src/mapping/discovery/nodejs/FsObject.js';
-import { isDirectory } from '../../../src/mapping/dsl/predicate/functions.js';
+import { DiscoveryRoot } from "../../../src/mapping/discovery/DiscoveryRoot.js";
+import { DiscoveryNode } from "../../../src/mapping/discovery/DiscoveryNode.js";
+import { Directory } from "../../../src/mapping/discovery/nodejs/Directory.js";
+import { DirectoryNavigator } from "../../../src/mapping/discovery/navigation/DirectoryNavigator.js";
+import { SelfNavigator } from "../../../src/mapping/discovery/navigation/SelfNavigator.js";
+import { FsDiscoverySource } from "../../../src/mapping/discovery/nodejs/FsDiscoverySource.js";
+import type { FsObject } from "../../../src/mapping/discovery/nodejs/FsObject.js";
+import { isDirectory } from "../../../src/mapping/dsl/predicate/functions.js";
 
 class TestDirectory extends Directory {
   constructor(
@@ -23,7 +23,7 @@ class TestDirectory extends Directory {
   }
 }
 
-describe('Discovery::DiscoveryRoot', () => {
+describe("Discovery::DiscoveryRoot", () => {
   it("creates a flat result registry with hierarchical parent relationships", () => {
     const leafA = new TestDirectory("/root/a");
     const leafB = new TestDirectory("/root/b");
@@ -54,9 +54,7 @@ describe('Discovery::DiscoveryRoot', () => {
     expect(results).toBeInstanceOf(DiscoveryResults);
     expect(discovered).toHaveLength(3);
 
-    const rootResult = discovered.find(
-      (result) => result.nodeType === "root",
-    );
+    const rootResult = discovered.find((result) => result.nodeType === "root");
 
     expect(rootResult).toBeDefined();
     expect(rootResult!.parentResultId).toBeNull();
@@ -111,15 +109,11 @@ describe('Discovery::DiscoveryRoot', () => {
 
     expect(discovered).toHaveLength(3);
 
-    const rootResult = discovered.find(
-      (result) => result.nodeType === "root",
-    );
+    const rootResult = discovered.find((result) => result.nodeType === "root");
     const branchResult = discovered.find(
       (result) => result.nodeType === "branch",
     );
-    const leafResult = discovered.find(
-      (result) => result.nodeType === "leaf",
-    );
+    const leafResult = discovered.find((result) => result.nodeType === "leaf");
 
     expect(rootResult).toBeDefined();
     expect(branchResult).toBeDefined();

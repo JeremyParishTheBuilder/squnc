@@ -1,33 +1,28 @@
-import { describe, it, expect } from 'vitest';
-import { CastExpression } from '../../src/evaluation/expression/CastExpression.js';
-import { SQL_DECIMAL, SQL_INTEGER, SQL_VARCHAR } from '../../src/types/SqlType.ts';
-import { LiteralExpression } from '../../src/evaluation/expression/LiteralExpression.ts';
-import { cast } from '../../src/ast/dsl.ts';
+import { describe, it, expect } from "vitest";
+import { CastExpression } from "../../src/evaluation/expression/CastExpression.js";
+import {
+  SQL_DECIMAL,
+  SQL_INTEGER,
+  SQL_VARCHAR,
+} from "../../src/types/SqlType.ts";
+import { LiteralExpression } from "../../src/evaluation/expression/LiteralExpression.ts";
+import { cast } from "../../src/ast/dsl.ts";
 
 describe("Expression::cast", () => {
   it("casts an INTEGER value to INTEGER", () => {
-    const expr = new CastExpression(
-      new LiteralExpression(1),
-      SQL_INTEGER,
-    );
+    const expr = new CastExpression(new LiteralExpression(1), SQL_INTEGER);
 
     expect(expr.evaluate(undefined)).toBe(1);
   });
 
   it("casts an INTEGER value to VARCHAR", () => {
-    const expr = new CastExpression(
-      new LiteralExpression(1),
-      SQL_VARCHAR,
-    );
+    const expr = new CastExpression(new LiteralExpression(1), SQL_VARCHAR);
 
     expect(expr.evaluate(undefined)).toBe("1");
   });
 
   it("casts an INTEGER value to DECIMAL", () => {
-    const expr = new CastExpression(
-      new LiteralExpression(1),
-      SQL_DECIMAL,
-    );
+    const expr = new CastExpression(new LiteralExpression(1), SQL_DECIMAL);
 
     expect(expr.evaluate(undefined)).toBe(1);
   });
@@ -42,19 +37,13 @@ describe("Expression::cast", () => {
   });
 
   it("uses the evaluated expression value as the cast source", () => {
-    const expr = new CastExpression(
-      new LiteralExpression("123"),
-      SQL_VARCHAR,
-    );
+    const expr = new CastExpression(new LiteralExpression("123"), SQL_VARCHAR);
 
     expect(expr.evaluate(undefined)).toBe("123");
   });
 
   it("preserves NULL when casting to another SQL type", () => {
-    const expr = new CastExpression(
-      new LiteralExpression(null),
-      SQL_INTEGER,
-    );
+    const expr = new CastExpression(new LiteralExpression(null), SQL_INTEGER);
 
     expect(expr.evaluate(undefined)).toBeNull();
   });

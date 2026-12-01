@@ -1,10 +1,14 @@
-import { describe, it, expect } from 'vitest';
-import { createTestMySqlSql, createTestPostgresSql, freshEngine } from '../utils/engineHelpers.ts';
-import { SQL_INTEGER, SQL_VARCHAR } from '../../src/types/SqlType.ts';
-import { col } from '../../src/ast/dsl.ts';
-import { Dialect } from '../../src/dialect/Dialect.ts';
-import { createTableTestSpec } from '../utils/buildSchema.ts';
-import { CONSTRAINT_KIND } from '../../src/relational/ConstraintKind.ts';
+import { describe, it, expect } from "vitest";
+import {
+  createTestMySqlSql,
+  createTestPostgresSql,
+  freshEngine,
+} from "../utils/engineHelpers.ts";
+import { SQL_INTEGER, SQL_VARCHAR } from "../../src/types/SqlType.ts";
+import { col } from "../../src/ast/dsl.ts";
+import { Dialect } from "../../src/dialect/Dialect.ts";
+import { createTableTestSpec } from "../utils/buildSchema.ts";
+import { CONSTRAINT_KIND } from "../../src/relational/ConstraintKind.ts";
 
 describe("Integration::create", () => {
   describe("CTAS", () => {
@@ -16,16 +20,18 @@ describe("Integration::create", () => {
       sql.useDatabase("DB1").execute();
 
       sql
-        .createTable(...createTableTestSpec("Users", {
-          Id: {
-            type: SQL_INTEGER,
-            nullable: false,
-          },
-          Name: {
-            type: SQL_VARCHAR,
-            nullable: false,
-          },
-        }))
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: {
+              type: SQL_INTEGER,
+              nullable: false,
+            },
+            Name: {
+              type: SQL_VARCHAR,
+              nullable: false,
+            },
+          }),
+        )
         .execute();
 
       sql
@@ -38,11 +44,7 @@ describe("Integration::create", () => {
 
       sql
         .createTable(...createTableTestSpec("ActiveUsers"))
-        .as(
-          sql
-            .select([col("Id"), col("Name")])
-            .from("Users")
-        )
+        .as(sql.select([col("Id"), col("Name")]).from("Users"))
         .execute();
 
       const result = sql
@@ -52,13 +54,13 @@ describe("Integration::create", () => {
 
       expect(result!.rows).toEqual([
         {
-          "index": 0,
-          "values": [1, "Alice"],
+          index: 0,
+          values: [1, "Alice"],
         },
         {
-          "index": 1,
-          "values": [2, "Bob"],
-        }
+          index: 1,
+          values: [2, "Bob"],
+        },
       ]);
     });
 
@@ -70,16 +72,18 @@ describe("Integration::create", () => {
       sql.useDatabase("DB1").execute();
 
       sql
-        .createTable(...createTableTestSpec("Users", {
-          Id: {
-            type: SQL_INTEGER,
-            nullable: false,
-          },
-          Name: {
-            type: SQL_VARCHAR,
-            nullable: false,
-          },
-        }))
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: {
+              type: SQL_INTEGER,
+              nullable: false,
+            },
+            Name: {
+              type: SQL_VARCHAR,
+              nullable: false,
+            },
+          }),
+        )
         .execute();
 
       sql
@@ -91,21 +95,19 @@ describe("Integration::create", () => {
         .execute();
 
       sql
-        .createTable(...createTableTestSpec("UsersCopy", {
-          Id: {
-            type: SQL_INTEGER,
-            nullable: false,
-          },
-          Name: {
-            type: SQL_VARCHAR,
-            nullable: false,
-          },
-        }))
-        .as(
-          sql
-            .select([col("Id"), col("Name")])
-            .from("Users")
+        .createTable(
+          ...createTableTestSpec("UsersCopy", {
+            Id: {
+              type: SQL_INTEGER,
+              nullable: false,
+            },
+            Name: {
+              type: SQL_VARCHAR,
+              nullable: false,
+            },
+          }),
         )
+        .as(sql.select([col("Id"), col("Name")]).from("Users"))
         .execute();
 
       const result = sql
@@ -133,16 +135,18 @@ describe("Integration::create", () => {
       sql.useDatabase("DB1").execute();
 
       sql
-        .createTable(...createTableTestSpec("Users", {
-          Id: {
-            type: SQL_INTEGER,
-            nullable: false,
-          },
-          Name: {
-            type: SQL_VARCHAR,
-            nullable: false,
-          },
-        }))
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: {
+              type: SQL_INTEGER,
+              nullable: false,
+            },
+            Name: {
+              type: SQL_VARCHAR,
+              nullable: false,
+            },
+          }),
+        )
         .execute();
 
       sql
@@ -157,11 +161,8 @@ describe("Integration::create", () => {
         .createTable(...createTableTestSpec("UsersCopy"))
         .as(
           sql
-            .select([
-              col("Id").as("UserId"),
-              col("Name").as("DisplayName"),
-            ])
-            .from("Users")
+            .select([col("Id").as("UserId"), col("Name").as("DisplayName")])
+            .from("Users"),
         )
         .execute();
 
@@ -190,35 +191,33 @@ describe("Integration::create", () => {
       sql.useDatabase("DB1").execute();
 
       sql
-        .createTable(...createTableTestSpec("Users", {
-          Id: {
-            type: SQL_INTEGER,
-            nullable: false,
-          },
-          Name: {
-            type: SQL_VARCHAR,
-            nullable: false,
-          },
-        }))
-        .execute();
-
-      expect(() => {
-        sql
-          .createTable(...createTableTestSpec("UsersCopy", {
+        .createTable(
+          ...createTableTestSpec("Users", {
             Id: {
               type: SQL_INTEGER,
               nullable: false,
             },
-          }))
-          .as(
-            sql
-              .select([col("Id"), col("Name")])
-              .from("Users")
+            Name: {
+              type: SQL_VARCHAR,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
+
+      expect(() => {
+        sql
+          .createTable(
+            ...createTableTestSpec("UsersCopy", {
+              Id: {
+                type: SQL_INTEGER,
+                nullable: false,
+              },
+            }),
           )
+          .as(sql.select([col("Id"), col("Name")]).from("Users"))
           .execute();
-      }).toThrow(
-        "CTAS column list count does not match query column count",
-      );
+      }).toThrow("CTAS column list count does not match query column count");
     });
 
     it("accepts a CTAS column list whose count matches the query", () => {
@@ -229,34 +228,34 @@ describe("Integration::create", () => {
       sql.useDatabase("DB1").execute();
 
       sql
-        .createTable(...createTableTestSpec("Users", {
-          Id: {
-            type: SQL_INTEGER,
-            nullable: false,
-          },
-          Name: {
-            type: SQL_VARCHAR,
-            nullable: false,
-          },
-        }))
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: {
+              type: SQL_INTEGER,
+              nullable: false,
+            },
+            Name: {
+              type: SQL_VARCHAR,
+              nullable: false,
+            },
+          }),
+        )
         .execute();
 
       sql
-        .createTable(...createTableTestSpec("UsersCopy", {
-          UserId: {
-            type: SQL_INTEGER,
-            nullable: false,
-          },
-          DisplayName: {
-            type: SQL_VARCHAR,
-            nullable: false,
-          },
-        }))
-        .as(
-          sql
-            .select([col("Id"), col("Name")])
-            .from("Users")
+        .createTable(
+          ...createTableTestSpec("UsersCopy", {
+            UserId: {
+              type: SQL_INTEGER,
+              nullable: false,
+            },
+            DisplayName: {
+              type: SQL_VARCHAR,
+              nullable: false,
+            },
+          }),
         )
+        .as(sql.select([col("Id"), col("Name")]).from("Users"))
         .execute();
 
       const result = sql
@@ -275,35 +274,33 @@ describe("Integration::create", () => {
       sql.useDatabase("DB1").execute();
 
       sql
-        .createTable(...createTableTestSpec("Users", {
-          Id: {
-            type: SQL_INTEGER,
-            nullable: false,
-          },
-          Name: {
-            type: SQL_VARCHAR,
-            nullable: false,
-          },
-        }))
-        .execute();
-
-      expect(() => {
-        sql
-          .createTable(...createTableTestSpec("UsersCopy", {
+        .createTable(
+          ...createTableTestSpec("Users", {
             Id: {
               type: SQL_INTEGER,
               nullable: false,
             },
-          }))
-          .as(
-            sql
-              .select([col("Id"), col("Name")])
-              .from("Users")
+            Name: {
+              type: SQL_VARCHAR,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
+
+      expect(() => {
+        sql
+          .createTable(
+            ...createTableTestSpec("UsersCopy", {
+              Id: {
+                type: SQL_INTEGER,
+                nullable: false,
+              },
+            }),
           )
+          .as(sql.select([col("Id"), col("Name")]).from("Users"))
           .execute();
-      }).toThrow(
-        "CTAS column list count does not match query column count",
-      );
+      }).toThrow("CTAS column list count does not match query column count");
     });
 
     it("allows a CTAS column list whose count does not match the query", () => {
@@ -314,16 +311,18 @@ describe("Integration::create", () => {
       sql.useDatabase("DB1").execute();
 
       sql
-        .createTable(...createTableTestSpec("Users", {
-          Id: {
-            type: SQL_INTEGER,
-            nullable: false,
-          },
-          Name: {
-            type: SQL_VARCHAR,
-            nullable: false,
-          },
-        }))
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: {
+              type: SQL_INTEGER,
+              nullable: false,
+            },
+            Name: {
+              type: SQL_VARCHAR,
+              nullable: false,
+            },
+          }),
+        )
         .execute();
 
       sql
@@ -335,25 +334,19 @@ describe("Integration::create", () => {
         .execute();
 
       sql
-        .createTable(...createTableTestSpec("UsersCopy", [
-          {
-            name: "Id",
-            type: SQL_INTEGER,
-            nullable: false,
-          },
-        ]))
-        .as(
-          sql
-            .select([col("Id"), col("Name")])
-            .from("Users")
+        .createTable(
+          ...createTableTestSpec("UsersCopy", [
+            {
+              name: "Id",
+              type: SQL_INTEGER,
+              nullable: false,
+            },
+          ]),
         )
+        .as(sql.select([col("Id"), col("Name")]).from("Users"))
         .execute();
 
-
-      const result = sql
-        .select("*")
-        .from("UsersCopy")
-        .execute();
+      const result = sql.select("*").from("UsersCopy").execute();
 
       expect(result!.rows).toEqual([
         {
@@ -375,16 +368,18 @@ describe("Integration::create", () => {
       sql.useDatabase("DB1").execute();
 
       sql
-        .createTable(...createTableTestSpec("Users", {
-          Id: {
-            type: SQL_INTEGER,
-            nullable: false,
-          },
-          Name: {
-            type: SQL_VARCHAR,
-            nullable: false,
-          },
-        }))
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: {
+              type: SQL_INTEGER,
+              nullable: false,
+            },
+            Name: {
+              type: SQL_VARCHAR,
+              nullable: false,
+            },
+          }),
+        )
         .execute();
 
       sql
@@ -399,11 +394,8 @@ describe("Integration::create", () => {
         .createTable(...createTableTestSpec("UsersCopy"))
         .as(
           sql
-            .select([
-              col("Id").as("UserId"),
-              col("Name").as("DisplayName"),
-            ])
-            .from("Users")
+            .select([col("Id").as("UserId"), col("Name").as("DisplayName")])
+            .from("Users"),
         )
         .execute();
 
@@ -467,11 +459,7 @@ describe("Integration::create", () => {
             nullable: false,
           },
         ])
-        .as(
-          sql
-            .select([col("Id"), col("Name")])
-            .from("Users")
-        )
+        .as(sql.select([col("Id"), col("Name")]).from("Users"))
         .execute();
 
       const result = sql
@@ -534,11 +522,7 @@ describe("Integration::create", () => {
             nullable: false,
           },
         ])
-        .as(
-          sql
-            .select([col("Id"), col("Name")])
-            .from("Users")
-        )
+        .as(sql.select([col("Id"), col("Name")]).from("Users"))
         .execute();
 
       const result = sql
@@ -582,17 +566,10 @@ describe("Integration::create", () => {
 
       sql
         .createTable("UsersCopy")
-        .as(
-          sql
-            .select([col("Id"), col("Name")])
-            .from("Users")
-        )
+        .as(sql.select([col("Id"), col("Name")]).from("Users"))
         .execute();
 
-      const result = sql
-        .select("*")
-        .from("UsersCopy")
-        .execute();
+      const result = sql.select("*").from("UsersCopy").execute();
 
       expect(result!.rows).toEqual([]);
     });
@@ -640,17 +617,10 @@ describe("Integration::create", () => {
             nullable: false,
           },
         ])
-        .as(
-          sql
-            .select([col("Name"), col("Id")])
-            .from("Users")
-        )
+        .as(sql.select([col("Name"), col("Id")]).from("Users"))
         .execute();
 
-      const result = sql
-        .select("*")
-        .from("UsersCopy")
-        .execute();
+      const result = sql.select("*").from("UsersCopy").execute();
 
       expect(result!.rows).toEqual([
         {
@@ -709,11 +679,8 @@ describe("Integration::create", () => {
         ])
         .as(
           sql
-            .select([
-              col("Id").as("QueryId"),
-              col("Name").as("QueryName"),
-            ])
-            .from("Users")
+            .select([col("Id").as("QueryId"), col("Name").as("QueryName")])
+            .from("Users"),
         )
         .execute();
 
@@ -741,27 +708,8 @@ describe("Integration::create", () => {
       sql.createDatabase("DB1").execute();
       sql.useDatabase("DB1").execute();
 
-      sql.createTable("Users", [
-        {
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        },
-        {
-          name: "Name",
-          type: SQL_VARCHAR,
-          nullable: false,
-        },
-      ]).execute();
-
-      sql.insertInto("Users", ["Id", "Name"]).values([
-        [1, "Alice"],
-        [2, "Bob"],
-      ]).execute();
-
-      sql.createTable(
-        "UsersCopy",
-        [
+      sql
+        .createTable("Users", [
           {
             name: "Id",
             type: SQL_INTEGER,
@@ -772,23 +720,48 @@ describe("Integration::create", () => {
             type: SQL_VARCHAR,
             nullable: false,
           },
-        ],
-        [
-          {
-            kind: CONSTRAINT_KIND.primaryKey,
-            name: "PK_UsersCopy",
-            columns: ["Id"],
-          },
-        ],
-      ).as(
-        sql.select([col("Id"), col("Name")])
-          .from("Users")
-      ).execute();
+        ])
+        .execute();
+
+      sql
+        .insertInto("Users", ["Id", "Name"])
+        .values([
+          [1, "Alice"],
+          [2, "Bob"],
+        ])
+        .execute();
+
+      sql
+        .createTable(
+          "UsersCopy",
+          [
+            {
+              name: "Id",
+              type: SQL_INTEGER,
+              nullable: false,
+            },
+            {
+              name: "Name",
+              type: SQL_VARCHAR,
+              nullable: false,
+            },
+          ],
+          [
+            {
+              kind: CONSTRAINT_KIND.primaryKey,
+              name: "PK_UsersCopy",
+              columns: ["Id"],
+            },
+          ],
+        )
+        .as(sql.select([col("Id"), col("Name")]).from("Users"))
+        .execute();
 
       expect(() => {
-        sql.insertInto("UsersCopy", ["Id", "Name"]).values([
-          [1, "Duplicate"],
-        ]).execute();
+        sql
+          .insertInto("UsersCopy", ["Id", "Name"])
+          .values([[1, "Duplicate"]])
+          .execute();
       }).toThrow();
     });
   });

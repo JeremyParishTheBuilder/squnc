@@ -84,7 +84,7 @@ The staging source exposes discovery result fields, including identifiers, node 
 
 Import can create and populate tables or apply custom transformations to an existing database. The target database must exist before the import transaction begins; the orchestrator ensures its existence.
 
-Import instructions execute within a transaction. Successful imports commit; a failure causes rollback. An `ImportReport` records execution outcomes when reportable execution occurs.
+Import preflight validates the ruleset and its prerequisites before execution begins. SQL and inference instructions then execute in declared order within a transaction. Successful imports commit; instruction execution failures cause rollback and are recorded in an ImportReport. Preflight failures propagate as exceptions rather than producing an execution report.
 
 ### Mapping Orchestration
 

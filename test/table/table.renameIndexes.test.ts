@@ -1,9 +1,9 @@
-import { describe, it, expect } from 'vitest';
-import { buildTable, createColumnTestSpec } from '../utils/buildSchema.js';
-import { SQL_DECIMAL } from '../../src/types/SqlType.js';
+import { describe, it, expect } from "vitest";
+import { buildTable, createColumnTestSpec } from "../utils/buildSchema.js";
+import { SQL_DECIMAL } from "../../src/types/SqlType.js";
 
-describe('Table::renameIndexes', () => {
-  it('renames an index', () => {
+describe("Table::renameIndexes", () => {
+  it("renames an index", () => {
     const table = buildTable()
       .createColumn(createColumnTestSpec({ name: "C1", type: SQL_DECIMAL }))
       .createIndex({
@@ -12,18 +12,16 @@ describe('Table::renameIndexes', () => {
         unique: false,
       });
 
-    const updated = table.renameIndexes([{from: "I1", to: "I2"}]);
+    const updated = table.renameIndexes([{ from: "I1", to: "I2" }]);
 
     expect(() => {
       updated.indexes.requireByName("I1");
     }).toThrow();
 
-    expect(
-      updated.indexes.requireByName("I2")
-    ).toBeDefined();
+    expect(updated.indexes.requireByName("I2")).toBeDefined();
   });
 
-  it('preserves index properties during rename', () => {
+  it("preserves index properties during rename", () => {
     const table = buildTable()
       .createColumn(createColumnTestSpec({ name: "C1", type: SQL_DECIMAL }))
       .createIndex({
@@ -34,7 +32,7 @@ describe('Table::renameIndexes', () => {
 
     const columnsBeforeUpdate = table.indexes.requireByName("I1").columns;
 
-    const updated = table.renameIndexes([{from: "I1", to: "I2"}]);
+    const updated = table.renameIndexes([{ from: "I1", to: "I2" }]);
 
     const index = updated.indexes.requireByName("I2");
 
@@ -42,7 +40,7 @@ describe('Table::renameIndexes', () => {
     expect(index.columns).toEqual(columnsBeforeUpdate);
   });
 
-  it('does not mutate original table (immutability)', () => {
+  it("does not mutate original table (immutability)", () => {
     const table = buildTable()
       .createColumn(createColumnTestSpec({ name: "C1", type: SQL_DECIMAL }))
       .createIndex({
@@ -51,30 +49,26 @@ describe('Table::renameIndexes', () => {
         unique: false,
       });
 
-    const updated = table.renameIndexes([{from: "I1", to: "I2"}]);
+    const updated = table.renameIndexes([{ from: "I1", to: "I2" }]);
 
-    expect(
-      table.indexes.requireByName("I1")
-    ).toBeDefined();
+    expect(table.indexes.requireByName("I1")).toBeDefined();
 
     expect(() => {
       table.indexes.requireByName("I2");
     }).toThrow();
 
-    expect(
-      updated.indexes.requireByName("I2")
-    ).toBeDefined();
+    expect(updated.indexes.requireByName("I2")).toBeDefined();
   });
 
-  it('throws when renaming non-existent index', () => {
+  it("throws when renaming non-existent index", () => {
     const table = buildTable();
 
     expect(() => {
-      table.renameIndexes([{from: "I1", to: "I2"}]);
+      table.renameIndexes([{ from: "I1", to: "I2" }]);
     }).toThrow();
   });
 
-  it('throws when target index name already exists', () => {
+  it("throws when target index name already exists", () => {
     const table = buildTable()
       .createColumn(createColumnTestSpec({ name: "C1", type: SQL_DECIMAL }))
       .createIndex({
@@ -89,11 +83,11 @@ describe('Table::renameIndexes', () => {
       });
 
     expect(() => {
-      table.renameIndexes([{from: "I1", to: "I2"}]);
+      table.renameIndexes([{ from: "I1", to: "I2" }]);
     }).toThrow();
   });
 
-  it('renames regardless of casing', () => {
+  it("renames regardless of casing", () => {
     const table = buildTable()
       .createColumn(createColumnTestSpec({ name: "C1", type: SQL_DECIMAL }))
       .createIndex({
@@ -102,14 +96,14 @@ describe('Table::renameIndexes', () => {
         unique: false,
       });
 
-    const updated = table.renameIndexes([{
-      from: "userlookup",
-      to: "I2"
-    }]);
+    const updated = table.renameIndexes([
+      {
+        from: "userlookup",
+        to: "I2",
+      },
+    ]);
 
-    expect(
-      updated.indexes.requireByName("I2")
-    ).toBeDefined();
+    expect(updated.indexes.requireByName("I2")).toBeDefined();
   });
 
   it("renames multiple indexes", () => {

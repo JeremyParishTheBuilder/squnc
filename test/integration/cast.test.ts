@@ -1,8 +1,8 @@
-import { describe, it, expect } from 'vitest';
-import { createTestPostgresSql } from '../utils/engineHelpers.ts';
-import { SQL_INTEGER, SQL_VARCHAR } from '../../src/types/SqlType.ts';
-import { cast, col } from '../../src/ast/dsl.ts';
-import { createTableTestSpec } from '../utils/buildSchema.ts';
+import { describe, it, expect } from "vitest";
+import { createTestPostgresSql } from "../utils/engineHelpers.ts";
+import { SQL_INTEGER, SQL_VARCHAR } from "../../src/types/SqlType.ts";
+import { cast, col } from "../../src/ast/dsl.ts";
+import { createTableTestSpec } from "../utils/buildSchema.ts";
 
 describe("Integration::cast", () => {
   it("casts an INSERT value to the target SQL type", () => {
@@ -11,33 +11,28 @@ describe("Integration::cast", () => {
     sql.createDatabase("DB1").execute();
     sql.useDatabase("DB1").execute();
 
-    sql.createTable(...createTableTestSpec("Users", {
-      Id: {
-        type: SQL_INTEGER,
-        nullable: false,
-        primaryKey: true,
-      },
-      Name: {
-        type: SQL_VARCHAR,
-        nullable: false,
-      },
-    }))
-    .execute();
+    sql
+      .createTable(
+        ...createTableTestSpec("Users", {
+          Id: {
+            type: SQL_INTEGER,
+            nullable: false,
+            primaryKey: true,
+          },
+          Name: {
+            type: SQL_VARCHAR,
+            nullable: false,
+          },
+        }),
+      )
+      .execute();
 
     sql
       .insertInto("Users", ["Id", "Name"])
-      .values([
-        [
-          1,
-          cast(123).as(SQL_VARCHAR),
-        ],
-      ])
+      .values([[1, cast(123).as(SQL_VARCHAR)]])
       .execute();
 
-    const results = sql
-      .select("*")
-      .from("Users")
-      .execute();
+    const results = sql.select("*").from("Users").execute();
 
     expect(results!.rows).toEqual([
       {
@@ -53,17 +48,21 @@ describe("Integration::cast", () => {
     sql.createDatabase("DB1").execute();
     sql.useDatabase("DB1").execute();
 
-    sql.createTable(...createTableTestSpec("Users", {
-      Id: {
-        type: SQL_INTEGER,
-        nullable: false,
-        primaryKey: true,
-      },
-      Name: {
-        type: SQL_VARCHAR,
-        nullable: false,
-      },
-    })).execute();
+    sql
+      .createTable(
+        ...createTableTestSpec("Users", {
+          Id: {
+            type: SQL_INTEGER,
+            nullable: false,
+            primaryKey: true,
+          },
+          Name: {
+            type: SQL_VARCHAR,
+            nullable: false,
+          },
+        }),
+      )
+      .execute();
 
     sql
       .insertInto("Users", ["Id", "Name"])
@@ -78,10 +77,7 @@ describe("Integration::cast", () => {
       .where(col("Id").eq(123))
       .execute();
 
-    const results = sql
-      .select("*")
-      .from("Users")
-      .execute();
+    const results = sql.select("*").from("Users").execute();
 
     expect(results!.rows).toEqual([
       {
@@ -97,17 +93,21 @@ describe("Integration::cast", () => {
     sql.createDatabase("DB1").execute();
     sql.useDatabase("DB1").execute();
 
-    sql.createTable(...createTableTestSpec("Users", {
-      Id: {
-        type: SQL_INTEGER,
-        nullable: false,
-        primaryKey: true,
-      },
-      Name: {
-        type: SQL_VARCHAR,
-        nullable: false,
-      },
-    })).execute();
+    sql
+      .createTable(
+        ...createTableTestSpec("Users", {
+          Id: {
+            type: SQL_INTEGER,
+            nullable: false,
+            primaryKey: true,
+          },
+          Name: {
+            type: SQL_VARCHAR,
+            nullable: false,
+          },
+        }),
+      )
+      .execute();
 
     sql
       .insertInto("Users", ["Id", "Name"])
@@ -122,15 +122,10 @@ describe("Integration::cast", () => {
       .set({
         Name: "matched",
       })
-      .where(
-        cast(col("Id")).as(SQL_VARCHAR).eq("123"),
-      )
+      .where(cast(col("Id")).as(SQL_VARCHAR).eq("123"))
       .execute();
 
-    const results = sql
-      .select("*")
-      .from("Users")
-      .execute();
+    const results = sql.select("*").from("Users").execute();
 
     expect(results!.rows).toEqual([
       {
@@ -150,17 +145,21 @@ describe("Integration::cast", () => {
     sql.createDatabase("DB1").execute();
     sql.useDatabase("DB1").execute();
 
-    sql.createTable(...createTableTestSpec("Users", {
-      Id: {
-        type: SQL_INTEGER,
-        nullable: false,
-        primaryKey: true,
-      },
-      Name: {
-        type: SQL_VARCHAR,
-        nullable: false,
-      },
-    })).execute();
+    sql
+      .createTable(
+        ...createTableTestSpec("Users", {
+          Id: {
+            type: SQL_INTEGER,
+            nullable: false,
+            primaryKey: true,
+          },
+          Name: {
+            type: SQL_VARCHAR,
+            nullable: false,
+          },
+        }),
+      )
+      .execute();
 
     sql
       .insertInto("Users", ["Id", "Name"])

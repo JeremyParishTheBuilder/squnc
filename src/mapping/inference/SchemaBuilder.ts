@@ -1,20 +1,33 @@
 import { SQL_INTEGER } from "../../types/SqlType.js";
 import type { DiscoveryResult } from "../discovery/DiscoveryResult.js";
 import type { DiscoveryResults } from "../discovery/DiscoveryResults.js";
+import type { InferOptions } from "../import/inferOptions.js";
 import type { StructuredValue } from "../value/StructuredValue.js";
 import { ColumnSchema } from "./ColumnSchema.js";
 import { DatabaseSchema } from "./DatabaseSchema.js";
+import { PropertySelection } from "./PropertySelection.js";
 
 export class SchemaBuilder {
   readonly schema = new DatabaseSchema();
+  private propertySelection = new PropertySelection();
 
-  observeDiscoveryResults(discoveryResults: DiscoveryResults): void {
+  public observeDiscoveryResults(
+    discoveryResults: DiscoveryResults,
+    nodeType?: string,
+    options?: InferOptions,
+  ): void {
+    this.propertySelection = new PropertySelection(options);
+
     for (const result of discoveryResults.getAll()) {
+      if (nodeType !== undefined && result.nodeType !== nodeType) {
+        continue;
+      }
+
       this.observeDiscoveryResult(result);
     }
   }
 
-  observeDiscoveryResult(result: DiscoveryResult): void {
+  private observeDiscoveryResult(result: DiscoveryResult): void {
     const tableName = result.nodeType;
     const table = this.schema.getOrCreateTable(tableName);
 
@@ -44,18 +57,17 @@ export class SchemaBuilder {
       typeof payload === "object" &&
       !Array.isArray(payload)
     ) {
-      this.flattenObject(tableName, payload as StructuredValue, columns);
+      this.flattenObject(tableName, payload as StructuredValue, columns, []);
     }
 
     table.observeRow(columns);
   }
 
-  flattenObject(
+  private flattenObject(
     tableName: string,
     value: StructuredValue,
     columns: Map<string, unknown>,
-    //parentTableName?: string,
-    //sourcePath?: string,
+    logicalPath: readonly string[],
   ): void {
     if (value === null || typeof value !== "object") {
       throw new Error("Schema inference requires a structured value.");
@@ -65,22 +77,28 @@ export class SchemaBuilder {
       throw new Error("An array must be observed as a child table.");
     }
 
-    // const table = parentTableName // TODO
-    //   ? this.schema.getOrCreateChildTable(
-    //       tableName,
-    //       parentTableName,
-    //       sourcePath!,
-    //     )
-    //   : this.schema.getOrCreateTable(tableName);
-
     const visitObject = (
       object: Record<string, unknown>,
       path: readonly string[] = [],
+      depth: number,
     ): void => {
       for (const [key, child] of Object.entries(object)) {
         const childPath = [...path, key];
+        const logicalChildPath = [...logicalPath, ...childPath];
+
+        if (this.propertySelection.isExcluded(logicalChildPath)) {
+          continue;
+        }
+
+        if (this.propertySelection.shouldVisit(logicalChildPath) === false) {
+          continue;
+        }
 
         if (Array.isArray(child)) {
+          if (!this.propertySelection.canExpandArrays()) {
+            continue;
+          }
+
           const childTableName = [tableName, ...childPath].join("__");
 
           this.schema.getOrCreateChildTable(
@@ -95,6 +113,7 @@ export class SchemaBuilder {
               element,
               tableName,
               childPath.join("__"),
+              logicalChildPath,
             );
           }
 
@@ -102,8 +121,19 @@ export class SchemaBuilder {
         }
 
         if (child !== null && typeof child === "object") {
-          visitObject(child as Record<string, unknown>, childPath);
+          if (!this.propertySelection.canTraverseObject(depth)) {
+            continue;
+          }
 
+          visitObject(child as Record<string, unknown>, childPath, depth + 1);
+
+          continue;
+        }
+
+        if (
+          this.propertySelection.shouldIncludeProperty(logicalChildPath) ===
+          false
+        ) {
           continue;
         }
 
@@ -111,8 +141,7 @@ export class SchemaBuilder {
       }
     };
 
-    visitObject(value as Record<string, unknown>);
-    //table.observeRow(columns);//you said I don't need to force this? // TODO
+    visitObject(value as Record<string, unknown>, [], 0);
   }
 
   private observeArrayElement(
@@ -120,6 +149,7 @@ export class SchemaBuilder {
     element: unknown,
     parentTableName: string,
     sourcePath: string,
+    logicalPath: readonly string[],
   ): void {
     const table = this.schema.getOrCreateChildTable(
       tableName,
@@ -134,16 +164,14 @@ export class SchemaBuilder {
     ) {
       const columns = new Map<string, unknown>();
 
-      this.flattenObject(tableName, element as StructuredValue, columns);
+      this.flattenObject(
+        tableName,
+        element as StructuredValue,
+        columns,
+        logicalPath,
+      );
 
       table.observeRow(columns);
-
-      // this.observeObject(
-      //   tableName,
-      //   element as StructuredValue,
-      //   parentTableName,
-      //   sourcePath,
-      // ); // TODO
 
       return;
     }

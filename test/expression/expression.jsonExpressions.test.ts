@@ -1,10 +1,10 @@
-import { describe, it, expect } from 'vitest';
-import { JsonValueExpression } from '../../src/evaluation/expression/structuredValues/JsonValueExpression.js';
-import { JsonValuePath } from '../../src/mapping/value/JsonValuePath.js';
-import { CastExpression } from '../../src/evaluation/expression/CastExpression.js';
-import { SQL_DECIMAL } from '../../src/types/SqlType.js';
-import { LiteralExpression } from '../../src/evaluation/expression/LiteralExpression.js';
-import { JsonQueryExpression } from '../../src/evaluation/expression/structuredValues/JsonQueryExpression.js';
+import { describe, it, expect } from "vitest";
+import { JsonValueExpression } from "../../src/evaluation/expression/structuredValues/JsonValueExpression.js";
+import { JsonValuePath } from "../../src/mapping/value/JsonValuePath.js";
+import { CastExpression } from "../../src/evaluation/expression/CastExpression.js";
+import { SQL_DECIMAL } from "../../src/types/SqlType.js";
+import { LiteralExpression } from "../../src/evaluation/expression/LiteralExpression.js";
+import { JsonQueryExpression } from "../../src/evaluation/expression/structuredValues/JsonQueryExpression.js";
 
 describe("Expression::JsonValue", () => {
   it("extracts a top-level scalar", () => {
@@ -17,9 +17,7 @@ describe("Expression::JsonValue", () => {
       JsonValuePath.parse("$.chain_name"),
     );
 
-    expect(
-      expression.evaluate(undefined),
-    ).toBe("osmosis");
+    expect(expression.evaluate(undefined)).toBe("osmosis");
   });
 
   it("extracts a nested scalar", () => {
@@ -34,9 +32,7 @@ describe("Expression::JsonValue", () => {
       JsonValuePath.parse("$.codebase.version"),
     );
 
-    expect(
-      expression.evaluate(undefined)
-    ).toBe("12");
+    expect(expression.evaluate(undefined)).toBe("12");
   });
 
   it("extracts and casts nested scalar", () => {
@@ -51,12 +47,10 @@ describe("Expression::JsonValue", () => {
         new LiteralExpression(customObject),
         JsonValuePath.parse("$.codebase.version"),
       ),
-      SQL_DECIMAL
+      SQL_DECIMAL,
     );
 
-    expect(
-      expression.evaluate(undefined)
-    ).toBe(12);
+    expect(expression.evaluate(undefined)).toBe(12);
   });
 
   it("returns null for an explicitly null value", () => {
@@ -69,9 +63,7 @@ describe("Expression::JsonValue", () => {
       JsonValuePath.parse("$.value"),
     );
 
-    expect(
-      expression.evaluate(undefined)
-    ).toBeNull();
+    expect(expression.evaluate(undefined)).toBeNull();
   });
 
   it("rejects an object result", () => {
@@ -86,9 +78,7 @@ describe("Expression::JsonValue", () => {
       JsonValuePath.parse("$.codebase"),
     );
 
-    expect(() =>
-      expression.evaluate(undefined),
-    ).toThrow();
+    expect(() => expression.evaluate(undefined)).toThrow();
   });
 
   it("rejects an array result", () => {
@@ -101,9 +91,7 @@ describe("Expression::JsonValue", () => {
       JsonValuePath.parse("$.versions"),
     );
 
-    expect(() =>
-      expression.evaluate(undefined),
-    ).toThrow();
+    expect(() => expression.evaluate(undefined)).toThrow();
   });
 
   it("rejects a missing path", () => {
@@ -116,9 +104,7 @@ describe("Expression::JsonValue", () => {
       JsonValuePath.parse("$.missing"),
     );
 
-    expect(() =>
-      expression.evaluate(undefined),
-    ).toThrow();
+    expect(() => expression.evaluate(undefined)).toThrow();
   });
 
   it("rejects a non-structured source", () => {
@@ -127,12 +113,9 @@ describe("Expression::JsonValue", () => {
       JsonValuePath.parse("$.name"),
     );
 
-    expect(() =>
-      expression.evaluate(undefined),
-    ).toThrow();
+    expect(() => expression.evaluate(undefined)).toThrow();
   });
 
-  
   it("extracts false as a string", () => {
     const expression = new JsonValueExpression(
       new LiteralExpression({ value: false }),
@@ -150,7 +133,6 @@ describe("Expression::JsonValue", () => {
 
     expect(expression.evaluate(undefined)).toBe("0");
   });
-
 });
 
 describe("Expression::JsonQuery", () => {
@@ -181,9 +163,7 @@ describe("Expression::JsonQuery", () => {
 
   it("extracts a nested object from an array element", () => {
     const document = {
-      networks: [
-        { name: "osmosis", type: "mainnet" },
-      ],
+      networks: [{ name: "osmosis", type: "mainnet" }],
     };
 
     const expression = new JsonQueryExpression(

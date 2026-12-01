@@ -1,9 +1,9 @@
-import { describe, it, expect } from 'vitest';
-import { buildTable } from '../utils/buildSchema.js';
-import { SQL_INTEGER } from '../../src/types/SqlType.js';
+import { describe, it, expect } from "vitest";
+import { buildTable } from "../utils/buildSchema.js";
+import { SQL_INTEGER } from "../../src/types/SqlType.js";
 
-describe('Table::requireUnique', () => {
-  it('returns the unique constraint', () => {
+describe("Table::requireUnique", () => {
+  it("returns the unique constraint", () => {
     const table = buildTable()
       .createColumn({
         name: "Id",
@@ -20,12 +20,10 @@ describe('Table::requireUnique', () => {
         using: "I1",
       });
 
-    expect(
-      table.uniques.requireByName("U1")
-    ).toBeDefined();
+    expect(table.uniques.requireByName("U1")).toBeDefined();
   });
 
-  it('throws when unique exists', () => {
+  it("throws when unique exists", () => {
     const table = buildTable();
 
     expect(() => {

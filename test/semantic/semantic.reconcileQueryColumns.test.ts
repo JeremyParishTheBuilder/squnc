@@ -1,9 +1,13 @@
-import { describe, it, expect } from 'vitest';
-import { SQL_DECIMAL, SQL_INTEGER, SQL_VARCHAR } from '../../src/types/SqlType.ts';
-import { reconcileQueryColumns } from '../../src/semantic/reconcileQueryColumns.ts';
-import type { QueryColumn } from '../../src/evaluation/plan/QueryPlan.ts';
+import { describe, it, expect } from "vitest";
+import {
+  SQL_DECIMAL,
+  SQL_INTEGER,
+  SQL_VARCHAR,
+} from "../../src/types/SqlType.ts";
+import { reconcileQueryColumns } from "../../src/semantic/reconcileQueryColumns.ts";
+import type { QueryColumn } from "../../src/evaluation/plan/QueryPlan.ts";
 
-describe('SemanticAnalyzer::bindQuery', () => {
+describe("SemanticAnalyzer::bindQuery", () => {
   describe("query column reconciliation", () => {
     it("uses the left query column names", () => {
       const left: QueryColumn[] = [

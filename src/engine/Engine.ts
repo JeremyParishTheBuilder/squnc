@@ -15,7 +15,6 @@ import { type Statement } from "../statements/index.js";
 import { Databases } from "../relational/Databases.js";
 import { SemanticAnalyzer } from "../semantic/SemanticAnalyzer.js";
 import type { QueryResult } from "../evaluation/QueryResult.js";
-import type { StatementExecutionOptions } from "./StatementExecutionOptions.js";
 import type { Database } from "../relational/Database.js";
 
 export class Engine {
@@ -93,17 +92,8 @@ export class Engine {
     }
   }
 
-  private bindAndExecute(
-    tx: Transaction,
-    stmt: Statement,
-    options?: StatementExecutionOptions,
-  ): QueryResult | void {
-    const ctx = new ExecutionContext(
-      tx,
-      this.rules,
-      this.currentDb,
-      options?.sources,
-    );
+  private bindAndExecute(tx: Transaction, stmt: Statement): QueryResult | void {
+    const ctx = new ExecutionContext(tx, this.rules, this.currentDb);
 
     const analyzer = new SemanticAnalyzer(ctx);
 
@@ -122,10 +112,7 @@ export class Engine {
     };
   }
 
-  executeStatement(
-    stmt: Statement,
-    options?: StatementExecutionOptions,
-  ): QueryResult | void {
+  public executeStatement(stmt: Statement): QueryResult | void {
     if (stmt.kind === "begin") {
       this.beginTx();
       return;
@@ -147,16 +134,13 @@ export class Engine {
     const tx = this.getTx();
 
     if (!tx) {
-      return this.tryExecuteAutoCommit(stmt, options);
+      return this.tryExecuteAutoCommit(stmt);
     }
 
-    return this.bindAndExecute(tx, stmt, options);
+    return this.bindAndExecute(tx, stmt);
   }
 
-  tryExecuteAutoCommit(
-    stmt: Statement,
-    options?: StatementExecutionOptions,
-  ): QueryResult | void {
+  tryExecuteAutoCommit(stmt: Statement): QueryResult | void {
     if (!this.rules.transaction.autoCommit) {
       throw new Error("Auto-commit disabled");
     }
@@ -166,7 +150,7 @@ export class Engine {
     try {
       const tx = this.requireTx();
 
-      const result = this.bindAndExecute(tx, stmt, options);
+      const result = this.bindAndExecute(tx, stmt);
 
       this.commitTx();
 

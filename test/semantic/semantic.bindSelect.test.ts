@@ -1,19 +1,30 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { Database } from '../../src/relational/Database.js';
-import { ExecutionContext } from '../../src/engine/ExecutionContext.js';
-import { SemanticAnalyzer } from '../../src/semantic/SemanticAnalyzer.js';
-import { SelectBuilder } from '../../src/statements/index.js';
-import { bindSelect } from '../../src/semantic/select.js';
-import { Engine } from '../../src/engine/Engine.js';
-import { buildDatabase, buildTable, createColumnTestSpec } from '../utils/buildSchema.js';
-import { ColumnExpressionNode } from '../../src/ast/expression/ColumnExpressionNode.js';
-import { createTestTableProjection, freshEngine } from '../utils/engineHelpers.js';
-import { SQL_DECIMAL, SQL_INTEGER, SQL_VARCHAR } from '../../src/types/SqlType.js';
-import { case_, cast, col, val } from '../../src/ast/dsl.js';
-import { bindQuery } from '../../src/semantic/query.js';
-import type { ExpressionNode } from '../../src/ast/expression/ExpressionNode.js';
+import { describe, it, expect, beforeEach } from "vitest";
+import { Database } from "../../src/relational/Database.js";
+import { ExecutionContext } from "../../src/engine/ExecutionContext.js";
+import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
+import { SelectBuilder } from "../../src/statements/index.js";
+import { bindSelect } from "../../src/semantic/select.js";
+import { Engine } from "../../src/engine/Engine.js";
+import {
+  buildDatabase,
+  buildTable,
+  createColumnTestSpec,
+} from "../utils/buildSchema.js";
+import { ColumnExpressionNode } from "../../src/ast/expression/ColumnExpressionNode.js";
+import {
+  createTestTableProjection,
+  freshEngine,
+} from "../utils/engineHelpers.js";
+import {
+  SQL_DECIMAL,
+  SQL_INTEGER,
+  SQL_VARCHAR,
+} from "../../src/types/SqlType.js";
+import { case_, cast, col, val } from "../../src/ast/dsl.js";
+import { bindQuery } from "../../src/semantic/query.js";
+import type { ExpressionNode } from "../../src/ast/expression/ExpressionNode.js";
 
-describe('SemanticAnalyzer::bindSelect', () => {
+describe("SemanticAnalyzer::bindSelect", () => {
   let engine: Engine;
 
   beforeEach(() => {
@@ -24,29 +35,31 @@ describe('SemanticAnalyzer::bindSelect', () => {
     const ctx = new ExecutionContext(
       engine.requireTx(),
       engine.rules,
-      database.name
+      database.name,
     );
 
     return new SemanticAnalyzer(ctx);
   }
 
   it("binds selected columns correctly", () => {
-    const users = buildTable({name: "Users"})
-      .createColumn(createColumnTestSpec({
-        name: "Id",
-        type: SQL_DECIMAL,
-        nullable: false,
-      }))
-      .createColumn(createColumnTestSpec({
-        name: "Name",
-        type: SQL_VARCHAR,
-        nullable: false,
-      }))
+    const users = buildTable({ name: "Users" })
+      .createColumn(
+        createColumnTestSpec({
+          name: "Id",
+          type: SQL_DECIMAL,
+          nullable: false,
+        }),
+      )
+      .createColumn(
+        createColumnTestSpec({
+          name: "Name",
+          type: SQL_VARCHAR,
+          nullable: false,
+        }),
+      )
       .addRows([[1, "Alice"]]);
 
-    
-    const database = buildDatabase()
-      .addTable(users);
+    const database = buildDatabase().addTable(users);
 
     engine.databases = engine.databases.add(database);
 
@@ -54,9 +67,7 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
     const semantic = createSemantic(database);
 
-    const builder = new SelectBuilder([
-      new ColumnExpressionNode("Name")
-    ]);
+    const builder = new SelectBuilder([new ColumnExpressionNode("Name")]);
     builder.from("Users");
     const stmt = builder.createStatement();
 
@@ -73,21 +84,24 @@ describe('SemanticAnalyzer::bindSelect', () => {
   });
 
   it("supports wildcard selection", () => {
-    const users = buildTable({name: "Users"})
-      .createColumn(createColumnTestSpec({
-        name: "Id",
-        type: SQL_DECIMAL,
-        nullable: false,
-      }))
-      .createColumn(createColumnTestSpec({
-        name: "Name",
-        type: SQL_VARCHAR,
-        nullable: false,
-      }))
+    const users = buildTable({ name: "Users" })
+      .createColumn(
+        createColumnTestSpec({
+          name: "Id",
+          type: SQL_DECIMAL,
+          nullable: false,
+        }),
+      )
+      .createColumn(
+        createColumnTestSpec({
+          name: "Name",
+          type: SQL_VARCHAR,
+          nullable: false,
+        }),
+      )
       .addRows([[1, "Alice"]]);
 
-    const database = buildDatabase()
-      .addTable(users);
+    const database = buildDatabase().addTable(users);
 
     engine.databases = engine.databases.add(database);
 
@@ -112,16 +126,17 @@ describe('SemanticAnalyzer::bindSelect', () => {
   });
 
   it("binds where predicates correctly", () => {
-    const users = buildTable({name: "Users"})
-      .createColumn(createColumnTestSpec({
-        name: "Age",
-        type: SQL_DECIMAL,
-        nullable: false,
-      }))
-      .addRows([[10],[20],[30]]);
+    const users = buildTable({ name: "Users" })
+      .createColumn(
+        createColumnTestSpec({
+          name: "Age",
+          type: SQL_DECIMAL,
+          nullable: false,
+        }),
+      )
+      .addRows([[10], [20], [30]]);
 
-    const database = buildDatabase()
-      .addTable(users);
+    const database = buildDatabase().addTable(users);
 
     engine.databases = engine.databases.add(database);
 
@@ -129,12 +144,9 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
     const semantic = createSemantic(database);
 
-    
     const builder = new SelectBuilder("*");
     builder.from("Users");
-    builder.where(
-      new ColumnExpressionNode("Age").gt(15)
-    );
+    builder.where(new ColumnExpressionNode("Age").gt(15));
 
     const stmt = builder.createStatement();
 
@@ -155,16 +167,17 @@ describe('SemanticAnalyzer::bindSelect', () => {
   });
 
   it("resolves column identifiers case-insensitively", () => {
-    const users = buildTable({name: "Users"})
-      .createColumn(createColumnTestSpec({
-        name: "UserId",
-        type: SQL_DECIMAL,
-        nullable: false,
-      }))
+    const users = buildTable({ name: "Users" })
+      .createColumn(
+        createColumnTestSpec({
+          name: "UserId",
+          type: SQL_DECIMAL,
+          nullable: false,
+        }),
+      )
       .addRows([[1]]);
 
-    const database = buildDatabase()
-      .addTable(users);
+    const database = buildDatabase().addTable(users);
 
     engine.databases = engine.databases.add(database);
 
@@ -172,9 +185,7 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
     const semantic = createSemantic(database);
 
-    const builder = new SelectBuilder([
-      new ColumnExpressionNode("userid")
-    ]);
+    const builder = new SelectBuilder([new ColumnExpressionNode("userid")]);
     builder.from("users");
     const stmt = builder.createStatement();
 
@@ -191,15 +202,15 @@ describe('SemanticAnalyzer::bindSelect', () => {
   });
 
   it("throws for missing selected columns", () => {
-    const users = buildTable({name: "Users"})
-      .createColumn(createColumnTestSpec({
+    const users = buildTable({ name: "Users" }).createColumn(
+      createColumnTestSpec({
         name: "Id",
         type: SQL_DECIMAL,
         nullable: false,
-      }));
+      }),
+    );
 
-    const database = buildDatabase()
-      .addTable(users);
+    const database = buildDatabase().addTable(users);
 
     engine.databases = engine.databases.add(database);
 
@@ -208,7 +219,7 @@ describe('SemanticAnalyzer::bindSelect', () => {
     const semantic = createSemantic(database);
 
     const builder = new SelectBuilder([
-      new ColumnExpressionNode("MissingColumn")
+      new ColumnExpressionNode("MissingColumn"),
     ]);
     builder.from("users");
     const stmt = builder.createStatement();
@@ -219,15 +230,15 @@ describe('SemanticAnalyzer::bindSelect', () => {
   });
 
   it("throws for missing where columns", () => {
-    const users = buildTable({name: "Users"})
-      .createColumn(createColumnTestSpec({
+    const users = buildTable({ name: "Users" }).createColumn(
+      createColumnTestSpec({
         name: "Id",
         type: SQL_DECIMAL,
         nullable: false,
-      }));
+      }),
+    );
 
-    const database = buildDatabase()
-      .addTable(users);
+    const database = buildDatabase().addTable(users);
 
     engine.databases = engine.databases.add(database);
 
@@ -237,9 +248,7 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
     const builder = new SelectBuilder("*");
     builder.from("users");
-    builder.where(
-          new ColumnExpressionNode("MissingColumn").eq(1)
-        );
+    builder.where(new ColumnExpressionNode("MissingColumn").eq(1));
     const stmt = builder.createStatement();
 
     expect(() => {
@@ -248,16 +257,17 @@ describe('SemanticAnalyzer::bindSelect', () => {
   });
 
   it("produces deterministic execution results", () => {
-    const users = buildTable({name: "Users"})
-      .createColumn(createColumnTestSpec({
-        name: "Id",
-        type: SQL_DECIMAL,
-        nullable: false,
-      }))
-      .addRows([[1],[2]]);
+    const users = buildTable({ name: "Users" })
+      .createColumn(
+        createColumnTestSpec({
+          name: "Id",
+          type: SQL_DECIMAL,
+          nullable: false,
+        }),
+      )
+      .addRows([[1], [2]]);
 
-    const database = buildDatabase()
-      .addTable(users);
+    const database = buildDatabase().addTable(users);
 
     engine.databases = engine.databases.add(database);
 
@@ -277,7 +287,7 @@ describe('SemanticAnalyzer::bindSelect', () => {
     expect(first).toEqual(second);
   });
 
-  describe('metadata', () => {
+  describe("metadata", () => {
     it("returns metadata for selected columns", () => {
       const users = buildTable({ name: "Users" })
         .createColumn(
@@ -285,19 +295,18 @@ describe('SemanticAnalyzer::bindSelect', () => {
             name: "Id",
             type: SQL_INTEGER,
             nullable: false,
-          })
+          }),
         )
         .createColumn(
           createColumnTestSpec({
             name: "Name",
             type: SQL_VARCHAR,
             nullable: true,
-          })
+          }),
         )
         .addRows([[1, "Alice"]]);
 
-      const database = buildDatabase()
-        .addTable(users);
+      const database = buildDatabase().addTable(users);
 
       engine.databases = engine.databases.add(database);
 
@@ -336,19 +345,18 @@ describe('SemanticAnalyzer::bindSelect', () => {
             name: "Id",
             type: SQL_INTEGER,
             nullable: false,
-          })
+          }),
         )
         .createColumn(
           createColumnTestSpec({
             name: "Name",
             type: SQL_VARCHAR,
             nullable: true,
-          })
+          }),
         )
         .addRows([[1, "Alice"]]);
 
-      const database = buildDatabase()
-        .addTable(users);
+      const database = buildDatabase().addTable(users);
 
       engine.databases = engine.databases.add(database);
 
@@ -384,26 +392,25 @@ describe('SemanticAnalyzer::bindSelect', () => {
             name: "Id",
             type: SQL_INTEGER,
             nullable: false,
-          })
+          }),
         )
         .createColumn(
           createColumnTestSpec({
             name: "Name",
             type: SQL_VARCHAR,
             nullable: false,
-          })
+          }),
         )
         .createColumn(
           createColumnTestSpec({
             name: "Age",
             type: SQL_INTEGER,
             nullable: false,
-          })
+          }),
         )
         .addRows([[1, "Alice", 30]]);
 
-      const database = buildDatabase()
-        .addTable(users);
+      const database = buildDatabase().addTable(users);
 
       engine.databases = engine.databases.add(database);
 
@@ -442,26 +449,25 @@ describe('SemanticAnalyzer::bindSelect', () => {
             name: "Id",
             type: SQL_INTEGER,
             nullable: false,
-          })
+          }),
         )
         .createColumn(
           createColumnTestSpec({
             name: "Name",
             type: SQL_VARCHAR,
             nullable: true,
-          })
+          }),
         )
         .addRows([[1, "Alice"]]);
 
-      const database = buildDatabase()
-        .addTable(users);
+      const database = buildDatabase().addTable(users);
 
       engine.databases = engine.databases.add(database);
 
       engine.beginTx();
 
       const semantic = createSemantic(database);
-      
+
       const builder = new SelectBuilder([
         new ColumnExpressionNode("Id"),
         new ColumnExpressionNode("Name"),
@@ -489,16 +495,20 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
     it("derives metadata for SELECT *", () => {
       const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "Name",
-          type: SQL_VARCHAR,
-          nullable: true,
-        }))
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Name",
+            type: SQL_VARCHAR,
+            nullable: true,
+          }),
+        )
         .addRows([[1, "Alice"]]);
 
       const database = buildDatabase().addTable(users);
@@ -529,16 +539,20 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
     it("derives metadata from a selected column expression", () => {
       const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "Name",
-          type: SQL_VARCHAR,
-          nullable: true,
-        }))
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Name",
+            type: SQL_VARCHAR,
+            nullable: true,
+          }),
+        )
         .addRows([[1, "Alice"]]);
 
       const database = buildDatabase().addTable(users);
@@ -548,9 +562,7 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
       const semantic = createSemantic(database);
 
-      const builder = new SelectBuilder([
-        new ColumnExpressionNode("Name"),
-      ]);
+      const builder = new SelectBuilder([new ColumnExpressionNode("Name")]);
 
       builder.from("Users");
 
@@ -567,16 +579,20 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
     it("uses a SELECT alias as the result column name", () => {
       const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "Name",
-          type: SQL_VARCHAR,
-          nullable: true,
-        }))
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Name",
+            type: SQL_VARCHAR,
+            nullable: true,
+          }),
+        )
         .addRows([[1, "Alice"]]);
 
       const database = buildDatabase().addTable(users);
@@ -586,9 +602,7 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
       const semantic = createSemantic(database);
 
-      const builder = new SelectBuilder([
-        col("Name").as("UserName"),
-      ]);
+      const builder = new SelectBuilder([col("Name").as("UserName")]);
 
       builder.from("Users");
 
@@ -605,21 +619,27 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
     it("derives metadata for a computed expression", () => {
       const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "Name",
-          type: SQL_VARCHAR,
-          nullable: true,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "Age",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Name",
+            type: SQL_VARCHAR,
+            nullable: true,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
         .addRows([[1, "Alice", 18]]);
 
       const database = buildDatabase().addTable(users);
@@ -629,9 +649,7 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
       const semantic = createSemantic(database);
 
-      const builder = new SelectBuilder([
-        col("Age").add(1),
-      ]);
+      const builder = new SelectBuilder([col("Age").add(1)]);
 
       builder.from("Users");
 
@@ -642,21 +660,27 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
     it("derives the result type from CAST", () => {
       const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "Name",
-          type: SQL_VARCHAR,
-          nullable: true,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "Age",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Name",
+            type: SQL_VARCHAR,
+            nullable: true,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
         .addRows([[1, "Alice", 18]]);
 
       const database = buildDatabase().addTable(users);
@@ -666,9 +690,7 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
       const semantic = createSemantic(database);
 
-      const builder = new SelectBuilder([
-        cast(col("Age")).as(SQL_VARCHAR),
-      ]);
+      const builder = new SelectBuilder([cast(col("Age")).as(SQL_VARCHAR)]);
 
       builder.from("Users");
 
@@ -679,21 +701,27 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
     it("derives a common type for CASE branches", () => {
       const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "Name",
-          type: SQL_VARCHAR,
-          nullable: true,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "Age",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Name",
+            type: SQL_VARCHAR,
+            nullable: true,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
         .addRows([[1, "Alice", 18]]);
 
       const database = buildDatabase().addTable(users);
@@ -704,7 +732,7 @@ describe('SemanticAnalyzer::bindSelect', () => {
       const semantic = createSemantic(database);
 
       const builder = new SelectBuilder([
-        case_().when(val(true).isNotNull()).then(col("Age")).else(0)
+        case_().when(val(true).isNotNull()).then(col("Age")).else(0),
       ]);
 
       builder.from("Users");
@@ -717,21 +745,27 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
     it("derives metadata from a literal expression", () => {
       const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "Name",
-          type: SQL_VARCHAR,
-          nullable: true,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "Age",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Name",
+            type: SQL_VARCHAR,
+            nullable: true,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
         .addRows([[1, "Alice", 18]]);
 
       const database = buildDatabase().addTable(users);
@@ -741,9 +775,7 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
       const semantic = createSemantic(database);
 
-      const builder = new SelectBuilder([
-        42,
-      ]);
+      const builder = new SelectBuilder([42]);
 
       builder.from("Users");
 
@@ -754,21 +786,27 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
     it("generates a default name for an unnamed expression", () => {
       const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "Name",
-          type: SQL_VARCHAR,
-          nullable: true,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "Age",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Name",
+            type: SQL_VARCHAR,
+            nullable: true,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
         .addRows([[1, "Alice", 18]]);
 
       const database = buildDatabase().addTable(users);
@@ -778,9 +816,7 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
       const semantic = createSemantic(database);
 
-      const builder = new SelectBuilder([
-        42,
-      ]);
+      const builder = new SelectBuilder([42]);
 
       builder.from("Users");
 
@@ -791,21 +827,27 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
     it("generates distinct names for multiple unnamed expressions", () => {
       const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "Name",
-          type: SQL_VARCHAR,
-          nullable: true,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "Age",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Name",
+            type: SQL_VARCHAR,
+            nullable: true,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
         .addRows([[1, "Alice", 18]]);
 
       const database = buildDatabase().addTable(users);
@@ -815,17 +857,13 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
       const semantic = createSemantic(database);
 
-      const builder = new SelectBuilder([
-        1,
-        2,
-        3,
-      ]);
+      const builder = new SelectBuilder([1, 2, 3]);
 
       builder.from("Users");
 
       const result = bindSelect(semantic, builder.createStatement());
 
-      expect(result.columns.map(c => c.name)).toEqual([
+      expect(result.columns.map((c) => c.name)).toEqual([
         "__DEFAULT_COLUMN:1",
         "__DEFAULT_COLUMN:2",
         "__DEFAULT_COLUMN:3",
@@ -834,25 +872,30 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
     it("aligns result metadata with result values positionally", () => {
       const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "Name",
-          type: SQL_VARCHAR,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "Age",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Name",
+            type: SQL_VARCHAR,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
         .addRows([[1, "Alice", 30]]);
 
-      const database = buildDatabase()
-        .addTable(users);
+      const database = buildDatabase().addTable(users);
 
       engine.databases = engine.databases.add(database);
       engine.beginTx();
@@ -892,25 +935,23 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
     it("allows duplicate result column names", () => {
       const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
         .addRows([[1]]);
 
-      const database = buildDatabase()
-        .addTable(users);
+      const database = buildDatabase().addTable(users);
 
       engine.databases = engine.databases.add(database);
       engine.beginTx();
 
       const semantic = createSemantic(database);
 
-      const select = new SelectBuilder([
-        col("u.Id"),
-        col("u.Id"),
-      ]);
+      const select = new SelectBuilder([col("u.Id"), col("u.Id")]);
 
       select.from("Users");
       select.as("u");
@@ -918,23 +959,21 @@ describe('SemanticAnalyzer::bindSelect', () => {
       const statement = select.createStatement();
       const plan = bindQuery(semantic, statement);
 
-      expect(plan.columns.map((column) => column.name)).toEqual([
-        "Id",
-        "Id",
-      ]);
+      expect(plan.columns.map((column) => column.name)).toEqual(["Id", "Id"]);
     });
 
     it("allows multiple result columns with the same explicit alias", () => {
       const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
         .addRows([[1]]);
 
-      const database = buildDatabase()
-        .addTable(users);
+      const database = buildDatabase().addTable(users);
 
       engine.databases = engine.databases.add(database);
       engine.beginTx();
@@ -960,68 +999,62 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
     it("rejects ambiguous references to duplicate columns in a derived relation", () => {
       const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
         .addRows([[1]]);
 
-      const database = buildDatabase()
-        .addTable(users);
+      const database = buildDatabase().addTable(users);
 
       engine.databases = engine.databases.add(database);
       engine.beginTx();
 
       const semantic = createSemantic(database);
 
-      const inner = new SelectBuilder([
-        col("Id"),
-        col("Id"),
-      ]);
+      const inner = new SelectBuilder([col("Id"), col("Id")]);
 
       inner.from("Users");
 
-      const outer = new SelectBuilder([
-        col("d.Id"),
-      ]);
+      const outer = new SelectBuilder([col("d.Id")]);
 
       outer.from(inner.createStatement());
       outer.as("d");
 
       const statement = outer.createStatement();
 
-      expect(() =>
-        bindQuery(semantic, statement)
-      ).toThrow(/ambiguous/i);
+      expect(() => bindQuery(semantic, statement)).toThrow(/ambiguous/i);
     });
 
     it("allows SELECT * from a derived relation with duplicate column names", () => {
       const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "Age",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
         .addRows([[1, 18]]);
 
-      const database = buildDatabase()
-        .addTable(users);
+      const database = buildDatabase().addTable(users);
 
       engine.databases = engine.databases.add(database);
       engine.beginTx();
 
       const semantic = createSemantic(database);
 
-      const inner = new SelectBuilder([
-        col("Id").as("a"),
-        col("Age").as("a"),
-      ]);
+      const inner = new SelectBuilder([col("Id").as("a"), col("Age").as("a")]);
 
       inner.from("Users");
 
@@ -1037,43 +1070,41 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
     it("does not expose the left inner relation through a derived table", () => {
       const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
         .addRows([[1]]);
 
       const orders = buildTable({ name: "Orders" })
-        .createColumn(createColumnTestSpec({
-          name: "UserId",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
+        .createColumn(
+          createColumnTestSpec({
+            name: "UserId",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
         .addRows([[2]]);
 
-      const database = buildDatabase()
-        .addTable(users)
-        .addTable(orders);
+      const database = buildDatabase().addTable(users).addTable(orders);
 
       engine.databases = engine.databases.add(database);
       engine.beginTx();
 
       const semantic = createSemantic(database);
 
-      const inner = new SelectBuilder([
-        col("u.Id"),
-        col("o.UserId"),
-      ]);
+      const inner = new SelectBuilder([col("u.Id"), col("o.UserId")]);
 
       inner.from("Users");
-      inner.as("u")
-      inner.innerJoin( createTestTableProjection("Orders", "o") )
+      inner.as("u");
+      inner
+        .innerJoin(createTestTableProjection("Orders", "o"))
         .on(col("u.Id").eq(col("o.UserId")));
 
-      const outer = new SelectBuilder([
-        col("u.Id"),
-      ]);
+      const outer = new SelectBuilder([col("u.Id")]);
 
       outer.from(inner.createStatement());
       outer.as("d");
@@ -1085,42 +1116,40 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
     it("does not expose the right inner relation through a derived table", () => {
       const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
         .addRows([[1]]);
 
       const orders = buildTable({ name: "Orders" })
-        .createColumn(createColumnTestSpec({
-          name: "UserId",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
+        .createColumn(
+          createColumnTestSpec({
+            name: "UserId",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
         .addRows([[2]]);
 
-      const database = buildDatabase()
-        .addTable(users)
-        .addTable(orders);
+      const database = buildDatabase().addTable(users).addTable(orders);
 
       engine.databases = engine.databases.add(database);
       engine.beginTx();
 
       const semantic = createSemantic(database);
 
-      const inner = new SelectBuilder([
-        col("u.Id"),
-        col("o.UserId"),
-      ]);
+      const inner = new SelectBuilder([col("u.Id"), col("o.UserId")]);
 
-      inner.from( createTestTableProjection("Users", "u") );
-      inner.innerJoin( createTestTableProjection("Orders", "o") )
+      inner.from(createTestTableProjection("Users", "u"));
+      inner
+        .innerJoin(createTestTableProjection("Orders", "o"))
         .on(col("u.Id").eq(col("o.UserId")));
 
-      const outer = new SelectBuilder([
-        col("o.UserId"),
-      ]);
+      const outer = new SelectBuilder([col("o.UserId")]);
 
       outer.from(inner.createStatement());
       outer.as("d");
@@ -1132,43 +1161,41 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
     it("exposes the derived query only under its outer relation name", () => {
       const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
         .addRows([[1]]);
 
       const orders = buildTable({ name: "Orders" })
-        .createColumn(createColumnTestSpec({
-          name: "UserId",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
+        .createColumn(
+          createColumnTestSpec({
+            name: "UserId",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
         .addRows([[2]]);
 
-      const database = buildDatabase()
-        .addTable(users)
-        .addTable(orders);
+      const database = buildDatabase().addTable(users).addTable(orders);
 
       engine.databases = engine.databases.add(database);
       engine.beginTx();
 
       const semantic = createSemantic(database);
 
-      const inner = new SelectBuilder([
-        col("u.Id"),
-        col("o.UserId"),
-      ]);
+      const inner = new SelectBuilder([col("u.Id"), col("o.UserId")]);
 
       inner.from("Users");
-      inner.as("u")
-      inner.innerJoin( createTestTableProjection("Orders", "o") )
+      inner.as("u");
+      inner
+        .innerJoin(createTestTableProjection("Orders", "o"))
         .on(col("u.Id").eq(col("o.UserId")));
 
-      const outer = new SelectBuilder([
-        col("d.Id"),
-      ]);
+      const outer = new SelectBuilder([col("d.Id")]);
 
       outer.from(inner.createStatement());
       outer.as("d");
@@ -1182,45 +1209,49 @@ describe('SemanticAnalyzer::bindSelect', () => {
   describe("JOIN", () => {
     it("exposes both joined relations to the join predicate", () => {
       const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "Name",
-          type: SQL_VARCHAR,
-          nullable: false,
-        }));
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Name",
+            type: SQL_VARCHAR,
+            nullable: false,
+          }),
+        );
 
       const orders = buildTable({ name: "Orders" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "UserId",
-          type: SQL_INTEGER,
-          nullable: false,
-        }));
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "UserId",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        );
 
-      const database = buildDatabase()
-        .addTable(users)
-        .addTable(orders);
+      const database = buildDatabase().addTable(users).addTable(orders);
 
       engine.databases = engine.databases.add(database);
       engine.beginTx();
 
       const semantic = createSemantic(database);
 
-      const select = new SelectBuilder([
-        col("u.Id"),
-        col("o.UserId"),
-      ]);
+      const select = new SelectBuilder([col("u.Id"), col("o.UserId")]);
 
-      select.from( createTestTableProjection("Users", "u") );
-      select.innerJoin( createTestTableProjection("Orders", "o") )
+      select.from(createTestTableProjection("Users", "u"));
+      select
+        .innerJoin(createTestTableProjection("Orders", "o"))
         .on(col("u.Id").eq(col("o.UserId")));
 
       expect(() => {
@@ -1229,35 +1260,34 @@ describe('SemanticAnalyzer::bindSelect', () => {
     });
 
     it("rejects an ambiguous unqualified column in a join predicate", () => {
-      const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
+      const users = buildTable({ name: "Users" }).createColumn(
+        createColumnTestSpec({
           name: "Id",
           type: SQL_INTEGER,
           nullable: false,
-        }));
+        }),
+      );
 
-      const orders = buildTable({ name: "Orders" })
-        .createColumn(createColumnTestSpec({
+      const orders = buildTable({ name: "Orders" }).createColumn(
+        createColumnTestSpec({
           name: "Id",
           type: SQL_INTEGER,
           nullable: false,
-        }));
+        }),
+      );
 
-      const database = buildDatabase()
-        .addTable(users)
-        .addTable(orders);
+      const database = buildDatabase().addTable(users).addTable(orders);
 
       engine.databases = engine.databases.add(database);
       engine.beginTx();
 
       const semantic = createSemantic(database);
 
-      const select = new SelectBuilder([
-        col("u.Id"),
-      ]);
+      const select = new SelectBuilder([col("u.Id")]);
 
-      select.from( createTestTableProjection("Users", "u") );
-      select.innerJoin( createTestTableProjection("Orders", "o") )
+      select.from(createTestTableProjection("Users", "u"));
+      select
+        .innerJoin(createTestTableProjection("Orders", "o"))
         .on(col("Id").eq(col("o.Id")));
 
       expect(() => {
@@ -1266,41 +1296,42 @@ describe('SemanticAnalyzer::bindSelect', () => {
     });
 
     it("resolves qualified columns to the correct joined relation", () => {
-      const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
+      const users = buildTable({ name: "Users" }).createColumn(
+        createColumnTestSpec({
           name: "Id",
           type: SQL_INTEGER,
           nullable: false,
-        }));
+        }),
+      );
 
       const orders = buildTable({ name: "Orders" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "UserId",
-          type: SQL_INTEGER,
-          nullable: false,
-        }));
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "UserId",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        );
 
-      const database = buildDatabase()
-        .addTable(users)
-        .addTable(orders);
+      const database = buildDatabase().addTable(users).addTable(orders);
 
       engine.databases = engine.databases.add(database);
       engine.beginTx();
 
       const semantic = createSemantic(database);
 
-      const select = new SelectBuilder([
-        col("u.Id"),
-        col("o.Id"),
-      ]);
+      const select = new SelectBuilder([col("u.Id"), col("o.Id")]);
 
-      select.from( createTestTableProjection("Users", "u") );
-      select.innerJoin( createTestTableProjection("Orders", "o") )
+      select.from(createTestTableProjection("Users", "u"));
+      select
+        .innerJoin(createTestTableProjection("Orders", "o"))
         .on(col("u.Id").eq(col("o.UserId")));
 
       const plan = bindQuery(semantic, select.createStatement());
@@ -1321,32 +1352,38 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
     it("produces joined output columns in left-to-right relation order", () => {
       const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "Name",
-          type: SQL_VARCHAR,
-          nullable: false,
-        }));
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Name",
+            type: SQL_VARCHAR,
+            nullable: false,
+          }),
+        );
 
       const orders = buildTable({ name: "Orders" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "UserId",
-          type: SQL_INTEGER,
-          nullable: false,
-        }));
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "UserId",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        );
 
-      const database = buildDatabase()
-        .addTable(users)
-        .addTable(orders);
+      const database = buildDatabase().addTable(users).addTable(orders);
 
       engine.databases = engine.databases.add(database);
       engine.beginTx();
@@ -1355,8 +1392,9 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
       const select = new SelectBuilder("*");
 
-      select.from( createTestTableProjection("Users", "u") );
-      select.innerJoin( createTestTableProjection("Orders", "o") )
+      select.from(createTestTableProjection("Users", "u"));
+      select
+        .innerJoin(createTestTableProjection("Orders", "o"))
         .on(col("u.Id").eq(col("o.UserId")));
 
       const plan = bindQuery(semantic, select.createStatement());
@@ -1387,45 +1425,49 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
     it("allows the select projection to reference either joined relation", () => {
       const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "Name",
-          type: SQL_VARCHAR,
-          nullable: false,
-        }));
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Name",
+            type: SQL_VARCHAR,
+            nullable: false,
+          }),
+        );
 
       const orders = buildTable({ name: "Orders" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "UserId",
-          type: SQL_INTEGER,
-          nullable: false,
-        }));
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "UserId",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        );
 
-      const database = buildDatabase()
-        .addTable(users)
-        .addTable(orders);
+      const database = buildDatabase().addTable(users).addTable(orders);
 
       engine.databases = engine.databases.add(database);
       engine.beginTx();
 
       const semantic = createSemantic(database);
 
-      const select = new SelectBuilder([
-        col("u.Name"),
-        col("o.Id"),
-      ]);
+      const select = new SelectBuilder([col("u.Name"), col("o.Id")]);
 
-      select.from( createTestTableProjection("Users", "u") );
-      select.innerJoin( createTestTableProjection("Orders", "o") )
+      select.from(createTestTableProjection("Users", "u"));
+      select
+        .innerJoin(createTestTableProjection("Orders", "o"))
         .on(col("u.Id").eq(col("o.UserId")));
 
       const plan = bindQuery(semantic, select.createStatement());
@@ -1445,35 +1487,34 @@ describe('SemanticAnalyzer::bindSelect', () => {
     });
 
     it("rejects a qualified column from a relation outside the join scope", () => {
-      const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
+      const users = buildTable({ name: "Users" }).createColumn(
+        createColumnTestSpec({
           name: "Id",
           type: SQL_INTEGER,
           nullable: false,
-        }));
+        }),
+      );
 
-      const orders = buildTable({ name: "Orders" })
-        .createColumn(createColumnTestSpec({
+      const orders = buildTable({ name: "Orders" }).createColumn(
+        createColumnTestSpec({
           name: "UserId",
           type: SQL_INTEGER,
           nullable: false,
-        }));
+        }),
+      );
 
-      const database = buildDatabase()
-        .addTable(users)
-        .addTable(orders);
+      const database = buildDatabase().addTable(users).addTable(orders);
 
       engine.databases = engine.databases.add(database);
       engine.beginTx();
 
       const semantic = createSemantic(database);
 
-      const select = new SelectBuilder([
-        col("x.Id"),
-      ]);
+      const select = new SelectBuilder([col("x.Id")]);
 
-      select.from( createTestTableProjection("Users", "u") );
-      select.innerJoin( createTestTableProjection("Orders", "o") )
+      select.from(createTestTableProjection("Users", "u"));
+      select
+        .innerJoin(createTestTableProjection("Orders", "o"))
         .on(col("u.Id").eq(col("o.UserId")));
 
       expect(() => {
@@ -1482,36 +1523,45 @@ describe('SemanticAnalyzer::bindSelect', () => {
     });
 
     it("supports multiple joins in a single select", () => {
-      const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
+      const users = buildTable({ name: "Users" }).createColumn(
+        createColumnTestSpec({
           name: "Id",
           type: SQL_INTEGER,
           nullable: false,
-        }));
+        }),
+      );
 
       const orders = buildTable({ name: "Orders" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "UserId",
-          type: SQL_INTEGER,
-          nullable: false,
-        }));
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "UserId",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        );
 
       const items = buildTable({ name: "Items" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "OrderId",
-          type: SQL_INTEGER,
-          nullable: false,
-        }));
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "OrderId",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        );
 
       const database = buildDatabase()
         .addTable(users)
@@ -1523,18 +1573,16 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
       const semantic = createSemantic(database);
 
-      const select = new SelectBuilder([
-        col("u.Id"),
-        col("o.Id"),
-        col("i.Id"),
-      ]);
+      const select = new SelectBuilder([col("u.Id"), col("o.Id"), col("i.Id")]);
 
-      select.from( createTestTableProjection("Users", "u") );
+      select.from(createTestTableProjection("Users", "u"));
 
-      select.innerJoin( createTestTableProjection("Orders", "o") )
+      select
+        .innerJoin(createTestTableProjection("Orders", "o"))
         .on(col("u.Id").eq(col("o.UserId")));
 
-      select.innerJoin( createTestTableProjection("Items", "i") )
+      select
+        .innerJoin(createTestTableProjection("Items", "i"))
         .on(col("o.Id").eq(col("i.OrderId")));
 
       expect(() => {
@@ -1543,31 +1591,37 @@ describe('SemanticAnalyzer::bindSelect', () => {
     });
 
     it("allows a later join predicate to reference relations from earlier joins", () => {
-      const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
+      const users = buildTable({ name: "Users" }).createColumn(
+        createColumnTestSpec({
           name: "Id",
           type: SQL_INTEGER,
           nullable: false,
-        }));
+        }),
+      );
 
       const orders = buildTable({ name: "Orders" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "UserId",
-          type: SQL_INTEGER,
-          nullable: false,
-        }));
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "UserId",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        );
 
-      const items = buildTable({ name: "Items" })
-        .createColumn(createColumnTestSpec({
+      const items = buildTable({ name: "Items" }).createColumn(
+        createColumnTestSpec({
           name: "OrderId",
           type: SQL_INTEGER,
           nullable: false,
-        }));
+        }),
+      );
 
       const database = buildDatabase()
         .addTable(users)
@@ -1585,12 +1639,14 @@ describe('SemanticAnalyzer::bindSelect', () => {
         col("i.OrderId"),
       ]);
 
-      select.from( createTestTableProjection("Users", "u") );
+      select.from(createTestTableProjection("Users", "u"));
 
-      select.innerJoin( createTestTableProjection("Orders", "o") )
+      select
+        .innerJoin(createTestTableProjection("Orders", "o"))
         .on(col("u.Id").eq(col("o.UserId")));
 
-      select.innerJoin( createTestTableProjection("Items", "i") )
+      select
+        .innerJoin(createTestTableProjection("Items", "i"))
         .on(col("o.Id").eq(col("i.OrderId")));
 
       const plan = bindQuery(semantic, select.createStatement());
@@ -1615,31 +1671,37 @@ describe('SemanticAnalyzer::bindSelect', () => {
     });
 
     it("rejects an ambiguous column in a later join predicate", () => {
-      const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
+      const users = buildTable({ name: "Users" }).createColumn(
+        createColumnTestSpec({
           name: "Id",
           type: SQL_INTEGER,
           nullable: false,
-        }));
+        }),
+      );
 
       const orders = buildTable({ name: "Orders" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "UserId",
-          type: SQL_INTEGER,
-          nullable: false,
-        }));
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "UserId",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        );
 
-      const items = buildTable({ name: "Items" })
-        .createColumn(createColumnTestSpec({
+      const items = buildTable({ name: "Items" }).createColumn(
+        createColumnTestSpec({
           name: "Id",
           type: SQL_INTEGER,
           nullable: false,
-        }));
+        }),
+      );
 
       const database = buildDatabase()
         .addTable(users)
@@ -1651,16 +1713,16 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
       const semantic = createSemantic(database);
 
-      const select = new SelectBuilder([
-        col("u.Id"),
-      ]);
+      const select = new SelectBuilder([col("u.Id")]);
 
-      select.from( createTestTableProjection("Users", "u") );
+      select.from(createTestTableProjection("Users", "u"));
 
-      select.innerJoin( createTestTableProjection("Orders", "o") )
+      select
+        .innerJoin(createTestTableProjection("Orders", "o"))
         .on(col("u.Id").eq(col("o.UserId")));
 
-      select.innerJoin( createTestTableProjection("Items", "i") )
+      select
+        .innerJoin(createTestTableProjection("Items", "i"))
         .on(col("Id").eq(col("i.Id")));
 
       expect(() => {
@@ -1669,36 +1731,45 @@ describe('SemanticAnalyzer::bindSelect', () => {
     });
 
     it("preserves all relations in scope across multiple joins", () => {
-      const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
+      const users = buildTable({ name: "Users" }).createColumn(
+        createColumnTestSpec({
           name: "Id",
           type: SQL_INTEGER,
           nullable: false,
-        }));
+        }),
+      );
 
       const orders = buildTable({ name: "Orders" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "UserId",
-          type: SQL_INTEGER,
-          nullable: false,
-        }));
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "UserId",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        );
 
       const items = buildTable({ name: "Items" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "OrderId",
-          type: SQL_INTEGER,
-          nullable: false,
-        }));
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "OrderId",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        );
 
       const database = buildDatabase()
         .addTable(users)
@@ -1710,18 +1781,16 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
       const semantic = createSemantic(database);
 
-      const select = new SelectBuilder([
-        col("u.Id"),
-        col("o.Id"),
-        col("i.Id"),
-      ]);
+      const select = new SelectBuilder([col("u.Id"), col("o.Id"), col("i.Id")]);
 
-      select.from( createTestTableProjection("Users", "u") );
+      select.from(createTestTableProjection("Users", "u"));
 
-      select.innerJoin( createTestTableProjection("Orders", "o") )
+      select
+        .innerJoin(createTestTableProjection("Orders", "o"))
         .on(col("u.Id").eq(col("o.UserId")));
 
-      select.innerJoin( createTestTableProjection("Items", "i") )
+      select
+        .innerJoin(createTestTableProjection("Items", "i"))
         .on(col("o.Id").eq(col("i.OrderId")));
 
       const plan = bindQuery(semantic, select.createStatement());
@@ -1730,26 +1799,29 @@ describe('SemanticAnalyzer::bindSelect', () => {
     });
 
     it("treats a joined derived query as a single outer relation", () => {
-      const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
+      const users = buildTable({ name: "Users" }).createColumn(
+        createColumnTestSpec({
           name: "Id",
           type: SQL_INTEGER,
           nullable: false,
-        }));
+        }),
+      );
 
-      const orders = buildTable({ name: "Orders" })
-        .createColumn(createColumnTestSpec({
+      const orders = buildTable({ name: "Orders" }).createColumn(
+        createColumnTestSpec({
           name: "UserId",
           type: SQL_INTEGER,
           nullable: false,
-        }));
+        }),
+      );
 
-      const items = buildTable({ name: "Items" })
-        .createColumn(createColumnTestSpec({
+      const items = buildTable({ name: "Items" }).createColumn(
+        createColumnTestSpec({
           name: "OrderId",
           type: SQL_INTEGER,
           nullable: false,
-        }));
+        }),
+      );
 
       const database = buildDatabase()
         .addTable(users)
@@ -1761,23 +1833,19 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
       const semantic = createSemantic(database);
 
-      const inner = new SelectBuilder([
-        col("u.Id"),
-        col("o.UserId"),
-      ]);
+      const inner = new SelectBuilder([col("u.Id"), col("o.UserId")]);
 
-      inner.from( createTestTableProjection("Users", "u") );
-      inner.innerJoin( createTestTableProjection("Orders", "o") )
+      inner.from(createTestTableProjection("Users", "u"));
+      inner
+        .innerJoin(createTestTableProjection("Orders", "o"))
         .on(col("u.Id").eq(col("o.UserId")));
 
-      const outer = new SelectBuilder([
-        col("j.Id"),
-        col("i.OrderId"),
-      ]);
+      const outer = new SelectBuilder([col("j.Id"), col("i.OrderId")]);
 
       outer.from(inner.createStatement());
       outer.as("j");
-      outer.innerJoin( createTestTableProjection("Items", "i") )
+      outer
+        .innerJoin(createTestTableProjection("Items", "i"))
         .on(col("j.Id").eq(col("i.OrderId")));
 
       expect(() => {
@@ -1786,41 +1854,37 @@ describe('SemanticAnalyzer::bindSelect', () => {
     });
 
     it("does not expose inner join relations outside a derived query", () => {
-      const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
+      const users = buildTable({ name: "Users" }).createColumn(
+        createColumnTestSpec({
           name: "Id",
           type: SQL_INTEGER,
           nullable: false,
-        }));
+        }),
+      );
 
-      const orders = buildTable({ name: "Orders" })
-        .createColumn(createColumnTestSpec({
+      const orders = buildTable({ name: "Orders" }).createColumn(
+        createColumnTestSpec({
           name: "UserId",
           type: SQL_INTEGER,
           nullable: false,
-        }));
+        }),
+      );
 
-      const database = buildDatabase()
-        .addTable(users)
-        .addTable(orders);
+      const database = buildDatabase().addTable(users).addTable(orders);
 
       engine.databases = engine.databases.add(database);
       engine.beginTx();
 
       const semantic = createSemantic(database);
 
-      const inner = new SelectBuilder([
-        col("u.Id"),
-        col("o.UserId"),
-      ]);
+      const inner = new SelectBuilder([col("u.Id"), col("o.UserId")]);
 
-      inner.from( createTestTableProjection("Users", "u") );
-      inner.innerJoin( createTestTableProjection("Orders", "o") )
+      inner.from(createTestTableProjection("Users", "u"));
+      inner
+        .innerJoin(createTestTableProjection("Orders", "o"))
         .on(col("u.Id").eq(col("o.UserId")));
 
-      const outer = new SelectBuilder([
-        col("u.Id"),
-      ]);
+      const outer = new SelectBuilder([col("u.Id")]);
 
       outer.from(inner.createStatement());
       outer.as("j");
@@ -1833,24 +1897,22 @@ describe('SemanticAnalyzer::bindSelect', () => {
 
   describe("tabular expression binding", () => {
     it("binds an unaliased table reference", () => {
-      const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
+      const users = buildTable({ name: "Users" }).createColumn(
+        createColumnTestSpec({
           name: "Id",
           type: SQL_INTEGER,
           nullable: false,
-        }));
+        }),
+      );
 
-      const database = buildDatabase()
-        .addTable(users);
+      const database = buildDatabase().addTable(users);
 
       engine.databases = engine.databases.add(database);
       engine.beginTx();
 
       const semantic = createSemantic(database);
 
-      const select = new SelectBuilder([
-        col("Id"),
-      ]);
+      const select = new SelectBuilder([col("Id")]);
 
       select.from(createTestTableProjection("Users"));
 
@@ -1860,24 +1922,22 @@ describe('SemanticAnalyzer::bindSelect', () => {
     });
 
     it("binds an unaliased table reference", () => {
-      const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
+      const users = buildTable({ name: "Users" }).createColumn(
+        createColumnTestSpec({
           name: "Id",
           type: SQL_INTEGER,
           nullable: false,
-        }));
+        }),
+      );
 
-      const database = buildDatabase()
-        .addTable(users);
+      const database = buildDatabase().addTable(users);
 
       engine.databases = engine.databases.add(database);
       engine.beginTx();
 
       const semantic = createSemantic(database);
 
-      const select = new SelectBuilder([
-        col("Id"),
-      ]);
+      const select = new SelectBuilder([col("Id")]);
 
       select.from(createTestTableProjection("Users"));
 
@@ -1887,37 +1947,38 @@ describe('SemanticAnalyzer::bindSelect', () => {
     });
 
     it("does not expose internal join aliases through an outer join alias", () => {
-      const users = buildTable({ name: "Users" })
-        .createColumn(createColumnTestSpec({
+      const users = buildTable({ name: "Users" }).createColumn(
+        createColumnTestSpec({
           name: "Id",
           type: SQL_INTEGER,
           nullable: false,
-        }));
+        }),
+      );
 
       const orders = buildTable({ name: "Orders" })
-        .createColumn(createColumnTestSpec({
-          name: "Id",
-          type: SQL_INTEGER,
-          nullable: false,
-        }))
-        .createColumn(createColumnTestSpec({
-          name: "UserId",
-          type: SQL_INTEGER,
-          nullable: false,
-        }));
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "UserId",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        );
 
-      const database = buildDatabase()
-        .addTable(users)
-        .addTable(orders);
+      const database = buildDatabase().addTable(users).addTable(orders);
 
       engine.databases = engine.databases.add(database);
       engine.beginTx();
 
       const semantic = createSemantic(database);
 
-      const createSelect = (
-        expression: ExpressionNode,
-      ): SelectBuilder => {
+      const createSelect = (expression: ExpressionNode): SelectBuilder => {
         const select = new SelectBuilder([expression]);
 
         select.from(createTestTableProjection("Users", "u"));
@@ -1926,9 +1987,7 @@ describe('SemanticAnalyzer::bindSelect', () => {
           createTestTableProjection("Orders", "o"),
         );
 
-        joinBuilder.on(
-          col("u.Id").eq(col("o.UserId")),
-        );
+        joinBuilder.on(col("u.Id").eq(col("o.UserId")));
 
         select.as("a");
 
@@ -1936,24 +1995,15 @@ describe('SemanticAnalyzer::bindSelect', () => {
       };
 
       expect(() => {
-        bindQuery(
-          semantic,
-          createSelect(col("o.Id")).createStatement(),
-        );
+        bindQuery(semantic, createSelect(col("o.Id")).createStatement());
       }).toThrow(/No relation binding matches given relation name/i);
 
       expect(() => {
-        bindQuery(
-          semantic,
-          createSelect(col("a.Id")).createStatement(),
-        );
+        bindQuery(semantic, createSelect(col("a.Id")).createStatement());
       }).toThrow(/ambiguous/i);
 
       expect(() => {
-        bindQuery(
-          semantic,
-          createSelect(col("a.UserId")).createStatement(),
-        );
+        bindQuery(semantic, createSelect(col("a.UserId")).createStatement());
       }).not.toThrow();
     });
   });

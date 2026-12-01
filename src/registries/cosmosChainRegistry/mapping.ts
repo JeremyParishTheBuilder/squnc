@@ -13,14 +13,15 @@ export function runMappingOrchestration(
   const mapping = new MappingOrchestrator();
 
   const discoveryRoot = chainRegistry_DiscoveryDefinition();
-  mapping.discovery(discoveryRoot);
+  const discoveryResults = mapping.discovery(discoveryRoot);
 
   const engine = EngineRegistry.getInstance().engine(engineName);
 
-  mapping.buildBusinessDatabase(engine, businessDatabaseName);
+  //mapping.buildBusinessDatabase(engine, businessDatabaseName); // TODO
 
   mapping.import<PostgresInputBatch>({
     engine,
+    discoveryResults,
     businessDatabaseName,
     discoveryDatabaseName,
     ruleset: chainRegistry_ImportRuleset,

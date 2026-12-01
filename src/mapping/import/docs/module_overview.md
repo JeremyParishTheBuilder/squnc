@@ -2,138 +2,157 @@
 
 ## Purpose
 
-The Import module transforms discovered data into relational data by executing ordered, SQL-based import instructions.
-
-Import uses the relational query system to select and transform Discovery results, derive relational values, and populate tables in a target database.
+The Import module transforms discovered data into relational data by executing ordered import instructions. It supports both explicit SQL transformations and schema inference-based materialization of selected discovery node types.
 
 Import is responsible for:
 
 - Defining reusable import rulesets and ordered instructions.
-- Expressing transformations through the SQL DSL.
-- Executing instructions against an existing engine and target database.
+- Expressing relational transformations through the shared SQL DSL.
+- Materializing selected discovery node types through inference instructions.
+- Executing instructions against an engine and target business database.
+- Validating import configuration and execution prerequisites.
 - Managing transaction success and failure.
 - Reporting instruction-level execution results.
 
-Import does not perform Discovery traversal, schema inference, or inferred database construction. These are separate Mapping operations. Import can populate a newly created target database or apply custom transformations to an existing database, including one constructed from inferred schema.
+Import operates within the Mapping pipeline but does not perform physical Discovery traversal or business validation. Inference-based materialization is performed only when explicitly defined through inference instructions, rather than automatically constructing the entire inferred business database.
 
 ## High-Level Architecture
 
 ```text
-DiscoveryResults
-       |
-       v
-Relational Staging Source
-       |
-       v
-Import Ruleset
-       |
-       v
-ImportEngine
-       |
-       v
-SQL Statements
-       |
-       v
-Relational Database
-       |
-       v
-ImportReport
+                 DiscoveryResults
+                  /           \
+                 /             \
+                v               v
+       Inference Instructions   Relational Staging
+                |                    |
+                |                    v
+                |              SQL Instructions
+                |                    |
+                +---------+----------+
+                          |
+                          v
+                    Import Ruleset
+                          |
+                          v
+                    ImportEngine
+                          |
+                          v
+                Target Business Database
+                          |
+                          v
+                    ImportReport
 ```
 
 The main components are:
 
 - **ImportRuleset** defines an ordered collection of import instructions.
-- **ImportInstruction** groups related statements into a named step.
-- **InputBatch** provides the SQL DSL used to construct statements.
-- **ImportEngine** coordinates ruleset execution and transaction handling.
-- **ImportReport** records the outcome of the import attempt.
-- **MappingOrchestrator** coordinates Discovery and Import in a single workflow.
+- **ImportInstruction** represents an individual import operation, either SQL-based or inference-based.
+- **InputBatch** provides the SQL DSL used to construct SQL statements.
+- **InferOptions** configures schema inference and database materialization for inference instructions.
+- **ImportEngine** coordinates validation, instruction execution and transaction handling.
+- **ImportReport** records the outcome of an import attempt.
+- **MappingOrchestrator** coordinates Discovery and Import within the Mapping workflow.
 
 ## Import Rulesets
 
-An `ImportRuleset` is an immutable definition of an import procedure. It has a required name, an optional description, and an ordered collection of instructions.
+An `ImportRuleset` defines an ordered collection of import instructions. It has a required name, optional descriptive metadata, and an ordered sequence of instructions.
 
-Rulesets support creating a definition and deriving updated versions by adding instructions. Instructions can be retrieved by name, and ruleset validation checks required configuration.
+Rulesets provide the declarative definition of an import procedure. Instructions can be added to derive updated ruleset definitions, and rulesets support retrieval and validation.
 
 A ruleset describes what to execute, not the execution state of a particular import run.
 
+Rulesets may combine SQL and inference instructions. Instruction order is significant: later instructions may depend on tables or data materialized or transformed by earlier instructions.
+
 ## Import Instructions
 
-An `ImportInstruction` groups one or more SQL statements under a name and optional descriptive metadata.
+An `ImportInstruction` represents a named import operation with optional descriptive metadata. Import instructions are discriminated by their `type` property and support two instruction types:
 
-Instructions execute in their defined order. They provide a logical organization for the import process and for reporting outcomes.
+- **SQL instructions** contain an ordered collection of SQL statements constructed through the shared SQL DSL. They execute explicit relational operations against the databases available to the import execution context.
+- **Inference instructions** identify a discovery node type to materialize into the target business database. They use `SchemaBuilder` and `DatabaseBuilder` to infer and construct relational structures from in-memory `DiscoveryResults`, optionally applying `InferOptions`.
 
-Instructions are not independent transactions. They execute within the transaction managed by `ImportEngine`. If an instruction fails, the engine rolls back the import transaction, and subsequent instructions are marked as not executed.
+SQL instructions provide explicit control over relational transformations, while inference instructions materialize selected discovery structures without requiring every table and column to be defined manually.
+
+Instructions execute in their defined order. They are not independent transactions: all instructions execute within the transaction managed by `ImportEngine`.
+
+If an instruction fails during execution, the engine rolls back the import transaction. The failing instruction is reported as failed, and subsequent instructions are marked as not executed.
 
 ## SQL DSL and Dialect Support
 
-Import statements are constructed through an `InputBatch` implementation. This provides the SQL DSL for creating tables, inserting rows, selecting data, and composing expressions.
+SQL instructions are constructed through an `InputBatch` implementation. This provides the shared SQL DSL for creating tables, inserting rows, selecting data, and composing expressions.
 
-A ruleset factory receives the input batch it uses to construct statements. Its TypeScript type can be specific to a dialect, such as `PostgresInputBatch`.
+A ruleset factory receives the input batch used to construct its SQL statements. Its TypeScript type can be specific to a dialect, such as `PostgresInputBatch`.
 
 `ImportEngine` obtains the configured input batch from the supplied `Engine` and passes it to the ruleset factory. The generic type used by the caller is a compile-time contract; it does not independently verify at runtime that the engine's configured dialect matches that type.
 
-Import therefore reuses the relational query and statement infrastructure rather than implementing a separate transformation language.
+Import reuses the relational query and statement infrastructure rather than implementing a separate transformation language.
+
+SQL instructions execute against the databases available to the SQL execution context. When SQL instructions require access to Discovery staging data, the discovery staging database must be available to the import execution.
 
 ## Discovery Staging Integration
 
-Import can read Discovery results through the relational staging source supplied during execution.
+SQL instructions can access Discovery results through the relational staging database constructed from `DiscoveryResults`.
 
-The staging source exposes each result as a row with these columns:
+The staging source exposes discovery data through relational tables, including fields representing:
 
-| Column | SQL type | Nullable |
-|---|---|---|
-| `resultId` | `SQL_INTEGER` | No |
-| `parentResultId` | `SQL_INTEGER` | Yes |
-| `nodeType` | `SQL_VARCHAR` | No |
-| `identity` | `SQL_JSON` | No |
-| `value` | `SQL_JSON` | Yes |
-| `metadata` | `SQL_JSON` | No |
-| `captures` | `SQL_JSON` | No |
+- `resultId`
+- `parentResultId`
+- `nodeType`
+- `identity`
+- `value`
+- `metadata`
+- `captures`
 
-Import can filter by `nodeType`, select and transform structured values using the shared expression system, and use result IDs to relate discovered records where the query facilities support the required relationships.
+SQL instructions can filter by `nodeType`, select and transform structured values using the shared expression system, and use result IDs to relate discovered records where the query facilities support the required relationships.
 
-Structured values are accessed through expressions such as `JSON_VALUE` and `JSON_QUERY`, rather than through an Import-specific JSON transformation language.
+Structured values are accessed through shared SQL expressions such as `JSON_VALUE` and `JSON_QUERY`, rather than through an Import-specific JSON transformation language.
 
-Discovery result identity, physical Discovery identity, and any logical identity used for relational rows are distinct concepts. Import defines the target tables and determines how discovered data contributes to them.
+Discovery result identity, physical Discovery identity, and relational row identity are distinct concepts. SQL instructions determine how discovery data contributes to the target relational structures.
 
 The staging interface does not imply that general-purpose ancestor or descendant navigation is available unless the relevant query expressions and execution paths implement it.
+
+Inference instructions do not use the relational staging tables as their source. They operate directly on the in-memory `DiscoveryResults` collection. Consequently, inference-only rulesets do not require the discovery staging database.
 
 ## Import Execution
 
 `ImportEngine.import()` accepts an import specification containing:
 
 - The `Engine`.
-- The target business database name.
+- The `DiscoveryResults` collection when inference instructions are present.
 - The discovery staging database name.
+- The target business database name.
 - A ruleset factory typed to the intended input batch.
 
-`MappingOrchestrator.import()` retains the latest `DiscoveryResults`, builds the discovery staging database when necessary, ensures the target business database exists, and invokes `ImportEngine` with the appropriate database names.
+The `ImportEngine` obtains the ruleset from the configured input batch and performs preflight validation before transactional execution.
 
-`ImportEngine` executes the ruleset against the configured engine and target database. Discovery data is accessed through the relational staging source rather than by passing the `DiscoveryResults` collection directly to each SQL statement.
+Preflight validation checks the ruleset's execution prerequisites and constraints, including:
 
-The remaining execution sequence, transaction handling, rollback behavior, and report semantics are unchanged.
+- The target business database exists.
+- The discovery staging database exists when SQL instructions are present.
+- `DiscoveryResults` are supplied when inference instructions are present.
+- SQL instructions do not contain prohibited transaction-control or database-selection statements.
+
+Inference instructions operate directly on in-memory `DiscoveryResults`. SQL instructions execute against the databases available to the SQL execution context, including the discovery staging database when required.
+
+After preflight validation, instructions execute in declared order within a transaction against the target business database. The Import Engine controls the transaction lifecycle. Individual instructions cannot independently begin, commit, or select databases.
 
 The engine coordinates execution in the following order:
 
 1. Obtain the configured input batch and construct the ruleset.
-2. Validate the ruleset's execution constraints, including rejecting transaction-control and database-selection statements inside the import instructions.
-3. Select the target database and begin a transaction.
-4. Execute instructions and their statements in order.
-5. Commit if execution succeeds; otherwise, roll back on a statement failure.
-6. Return an `ImportReport` describing the outcome.
+2. Perform preflight validation of the ruleset and execution prerequisites.
+3. Begin transactional execution against the target business database.
+4. Execute instructions in declared order.
+5. Commit if all instructions succeed; otherwise, roll back on an instruction failure.
+6. Return an `ImportReport` describing the execution outcome.
 
-When Discovery results are supplied, the engine makes them available to statements through the configured staging source.
+If all instructions succeed, the transaction commits. If an instruction fails, the transaction is rolled back, preventing earlier successful instructions from leaving partial changes committed to the target database.
 
-Ruleset construction and failures during initialization or pre-execution checks may throw rather than produce an `ImportReport`. The report describes an execution attempt that reaches the reporting path.
-
-The target database must be usable by the engine when execution begins. Database creation and database selection are distinct operations; rulesets should not assume that creating a database inside an instruction makes it available for a transaction already initialized against that database.
+Preflight errors are raised before transactional execution and do not produce an execution report. Instruction execution failures are represented in the `ImportReport`.
 
 ## Import Reports
 
 An `ImportReport` summarizes the outcome of an import attempt. It exposes overall success and commit status, along with instruction-level results.
 
-Instruction results record the instruction and its status. Depending on the outcome, they can include an error and the index of the failing statement.
+Instruction results record the instruction and its execution status. Depending on the outcome, they can include an error and the index of the failing statement.
 
 The principal instruction statuses are:
 
@@ -141,29 +160,31 @@ The principal instruction statuses are:
 - `failed`: execution of the instruction failed.
 - `notExecuted`: the instruction was not run because an earlier instruction failed.
 
-On a statement failure, the transaction is rolled back and remaining instructions are marked as not executed. The report distinguishes successful completion from a failed import, even if earlier instructions had executed before the rollback.
+On an instruction failure, the transaction is rolled back and remaining instructions are marked as not executed. The report distinguishes successful completion from a failed import, even if earlier instructions had executed before the rollback.
 
-Initialization errors that throw before a report is produced are not represented by these instruction statuses.
+Preflight errors that throw before transactional execution are not represented by these instruction statuses.
 
-## Relationship to Discovery and Validation
+## Relationship to Discovery, Database Construction and Validation
 
-Discovery locates external data and exposes its results through the staging interface. Import transforms those results into relational data using SQL statements and a target schema.
+Discovery locates external data and exposes its results through `DiscoveryResults`. Discovery staging database construction makes those results available to SQL instructions through a relational interface.
 
-Validation evaluates rules against relational data and reports constraint or business-rule violations. It is a separate concern from Import's execution reporting.
-`MappingOrchestrator` coordinates Discovery, staging database creation, inferred business database construction, and custom Import.
+Schema inference and business database construction are separate Mapping operations. `DatabaseBuilder` materializes inferred relational structures from `DiscoveryResults`. Import can also perform selective inference-based materialization through explicit inference instructions, allowing selected node types and their inferred structures to be constructed as part of a custom import process.
 
-The orchestrator retains the latest `DiscoveryResults` and `ImportReport`. Its `buildBusinessDatabase()` operation explicitly infers a schema and constructs a populated business database from selected discovery results. Its separate `import()` operation ensures the target database exists and executes a custom Import ruleset.
+`MappingOrchestrator` coordinates Discovery and Import. It retains the latest `DiscoveryResults` and `ImportReport`, ensures the target business database exists before invoking Import, and executes the supplied `ImportRuleset`.
 
-`import()` does not automatically invoke `buildBusinessDatabase()`. Callers choose which operations to run and in what order.
+`MappingOrchestrator.import()` does not automatically invoke full business database inference and construction. Inference is performed only when explicitly defined through inference instructions or through the separate business database construction operation.
 
-Validation remains independent of Import execution and evaluates business rules against relational data.
+Validation remains independent of Import execution. It evaluates business rules against relational data and produces validation results rather than import execution reports.
 
 ## Design Principles
 
-- Define transformations declaratively through the shared SQL DSL.
-- Keep ruleset definitions immutable and instruction order explicit.
+- Define transformations declaratively through ordered import rulesets.
+- Support explicit SQL transformations and selective inference-based materialization.
+- Reuse the shared SQL DSL and relational query infrastructure.
+- Keep instruction order explicit.
 - Centralize transaction management in `ImportEngine`.
 - Roll back failed imports rather than leave partial changes committed.
 - Separate execution reports from validation reports.
-- Use the relational staging interface as the boundary between Discovery and Import.
-- Keep automatic schema inference and database construction as separate responsibilities.
+- Keep physical Discovery, schema inference, database construction, Import and Validation as distinct responsibilities.
+- Use the relational staging interface as the boundary between Discovery and SQL-based Import operations.
+- Use in-memory `DiscoveryResults` as the source for inference instructions.

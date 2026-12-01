@@ -1,13 +1,15 @@
-import { describe, it, expect } from 'vitest';
-import { LiteralExpressionNode } from '../../src/ast/expression/LiteralExpressionNode.ts';
-import { bindExpression, resolveExpression } from '../../src/semantic/expression.ts';
-import { BinaryExpression } from '../../src/evaluation/expression/BinaryExpression.ts';
-import { LiteralExpression } from '../../src/evaluation/expression/LiteralExpression.ts';
-import { buildTable } from '../utils/buildSchema.ts';
-import type { RowView } from '../../src/relational/RowView.ts';
+import { describe, it, expect } from "vitest";
+import { LiteralExpressionNode } from "../../src/ast/expression/LiteralExpressionNode.ts";
+import {
+  bindExpression,
+  resolveExpression,
+} from "../../src/semantic/expression.ts";
+import { BinaryExpression } from "../../src/evaluation/expression/BinaryExpression.ts";
+import { LiteralExpression } from "../../src/evaluation/expression/LiteralExpression.ts";
+import { buildTable } from "../utils/buildSchema.ts";
+import type { RowView } from "../../src/relational/RowView.ts";
 
 describe("Expression::arithmetic", () => {
-
   it("evaluates binary arithmetic", () => {
     const expr = new BinaryExpression(
       new LiteralExpression(10),
@@ -28,9 +30,8 @@ describe("Expression::arithmetic", () => {
     const resolved = resolveExpression(expr, table);
     const bound = bindExpression(resolved, table);
 
-    const rowView: RowView = { index: 0, values: [] }
+    const rowView: RowView = { index: 0, values: [] };
 
     expect(bound.evaluate(rowView)).toBe(30);
   });
-
 });

@@ -47,6 +47,10 @@ export class NamedObjectStore<
     return value;
   }
 
+  public hasByName(name: string): boolean {
+    return this.byName.has(normalizeIdentifier(name));
+  }
+
   public getByName(name: string): T | undefined {
     const id = this.byName.get(normalizeIdentifier(name));
     if (!id) return undefined;

@@ -1,16 +1,18 @@
-import { describe, it, expect } from 'vitest';
-import { buildTable, createColumnTestSpec } from '../utils/buildSchema.js';
-import { SQL_BOOLEAN, SQL_DECIMAL, SQL_VARCHAR } from '../../src/types/SqlType.js';
-
+import { describe, it, expect } from "vitest";
+import { buildTable, createColumnTestSpec } from "../utils/buildSchema.js";
+import {
+  SQL_BOOLEAN,
+  SQL_DECIMAL,
+  SQL_VARCHAR,
+} from "../../src/types/SqlType.js";
 
 describe("Table::renameColumns", () => {
   it("renames an existing column", () => {
-    const table = buildTable()
-      .createColumn(createColumnTestSpec({ name: "C1", type: SQL_DECIMAL }));
+    const table = buildTable().createColumn(
+      createColumnTestSpec({ name: "C1", type: SQL_DECIMAL }),
+    );
 
-    const updated = table.renameColumns([
-      { from: "C1", to: "C1_new" },
-    ]);
+    const updated = table.renameColumns([{ from: "C1", to: "C1_new" }]);
 
     expect(updated.columns.requireByName("C1_new")).toBeDefined();
     expect(() => updated.columns.requireByName("C1")).toThrow();
@@ -105,9 +107,7 @@ describe("Table::renameColumns", () => {
     const table = buildTable();
 
     expect(() => {
-      table.renameColumns([
-        { from: "C1", to: "C2" },
-      ]);
+      table.renameColumns([{ from: "C1", to: "C2" }]);
     }).toThrow();
   });
 
@@ -118,9 +118,7 @@ describe("Table::renameColumns", () => {
       .createColumn(createColumnTestSpec({ name: "C3", type: SQL_DECIMAL }));
 
     expect(() => {
-      table.renameColumns([
-        { from: "C1", to: "C2" },
-      ]);
+      table.renameColumns([{ from: "C1", to: "C2" }]);
     }).toThrow();
   });
 
@@ -138,8 +136,9 @@ describe("Table::renameColumns", () => {
   });
 
   it("throws when the same column is renamed more than once", () => {
-    const table = buildTable()
-      .createColumn(createColumnTestSpec({ name: "C1", type: SQL_DECIMAL }));
+    const table = buildTable().createColumn(
+      createColumnTestSpec({ name: "C1", type: SQL_DECIMAL }),
+    );
 
     expect(() => {
       table.renameColumns([
@@ -154,9 +153,7 @@ describe("Table::renameColumns", () => {
       .createColumn(createColumnTestSpec({ name: "C1", type: SQL_DECIMAL }))
       .createColumn(createColumnTestSpec({ name: "C2", type: SQL_VARCHAR }));
 
-    const withRow = table.addRows([
-      [123, "Alice"],
-    ]);
+    const withRow = table.addRows([[123, "Alice"]]);
 
     const updated = withRow.renameColumns([
       { from: "C1", to: "C1_new" },
@@ -169,8 +166,9 @@ describe("Table::renameColumns", () => {
   });
 
   it("returns the original table for an empty rename list", () => {
-    const table = buildTable()
-      .createColumn(createColumnTestSpec({ name: "C1", type: SQL_DECIMAL }));
+    const table = buildTable().createColumn(
+      createColumnTestSpec({ name: "C1", type: SQL_DECIMAL }),
+    );
 
     const updated = table.renameColumns([]);
 
@@ -195,12 +193,11 @@ describe("Table::renameColumns", () => {
   });
 
   it("handles renaming a column to its existing name", () => {
-    const table = buildTable()
-      .createColumn(createColumnTestSpec({ name: "C1", type: SQL_DECIMAL }));
+    const table = buildTable().createColumn(
+      createColumnTestSpec({ name: "C1", type: SQL_DECIMAL }),
+    );
 
-    const updated = table.renameColumns([
-      { from: "C1", to: "C1" },
-    ]);
+    const updated = table.renameColumns([{ from: "C1", to: "C1" }]);
 
     expect(updated).toBe(table);
   });

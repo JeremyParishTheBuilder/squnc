@@ -1,6 +1,6 @@
 import { EngineRegistry } from "../engine/EngineRegistry.js";
 import { type PostgresInputBatch } from "../input/PostgresInputBatch.js";
-import { ImportMapping } from "../mapping/import/oldTypes/ImportMapping.js";
+//import { ImportMapping } from "../mapping/import/oldTypes/ImportMapping.js";
 //import { ImportPipeline } from "../mapping/pipeline/old/ImportPipeline.js";
 // import {
 //   captureScalar,
@@ -135,7 +135,7 @@ const sql: PostgresInputBatch = engine.input() as PostgresInputBatch;
 
 export function exampleChainRegistry_buildDatabase(
   _testRegistryDiscoveryRoot: DiscoveryRoot,
-  _testRegistryImportMapping: ImportMapping,
+  //_testRegistryImportMapping: ImportMapping,
 ) {
   console.log("Building Example Database");
 

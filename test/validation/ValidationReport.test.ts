@@ -3,9 +3,7 @@ import { ValidationReport } from "../../src/validation/ValidationReport.js";
 import { ValidationRule } from "../../src/validation/ValidationRule.js";
 import { ValidationRuleResult } from "../../src/validation/ValidationRuleResult.js";
 import { ValidationViolation } from "../../src/validation/ValidationViolation.js";
-import {
-  createTestConstraintStatement,
-} from "./helpers.js";
+import { createTestConstraintStatement } from "./helpers.js";
 
 function createTestRule(name: string): ValidationRule {
   return new ValidationRule({
@@ -33,10 +31,7 @@ function createFailingResult(
 ): ValidationRuleResult {
   return new ValidationRuleResult({
     rule: createTestRule(name),
-    violations: Array.from(
-      { length: violationCount },
-      () => createViolation(),
-    ),
+    violations: Array.from({ length: violationCount }, () => createViolation()),
   });
 }
 
@@ -122,11 +117,7 @@ describe("ValidationReport", () => {
       ruleResults: [first, second, third],
     });
 
-    expect(report.ruleResults).toEqual([
-      first,
-      second,
-      third,
-    ]);
+    expect(report.ruleResults).toEqual([first, second, third]);
   });
 
   it("serializes to JSON", () => {

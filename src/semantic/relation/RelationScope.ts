@@ -11,6 +11,10 @@ export class RelationScope implements ColumnResolver, ColumnBinder {
   public resolveColumn(reference: string): ResolvedColumn {
     const parsed = parseColumnReference(reference);
 
+    const databaseName = parsed.databaseName
+      ? normalizeIdentifier(parsed.databaseName)
+      : undefined;
+
     const relationName = parsed.relationName
       ? normalizeIdentifier(parsed.relationName)
       : undefined;
@@ -20,10 +24,22 @@ export class RelationScope implements ColumnResolver, ColumnBinder {
     if (relationName) {
       const relation = requireRelationBinding(relationName, this.relations);
 
+      if (databaseName !== undefined) {
+        const relationDatabaseName = relation.databaseName
+          ? normalizeIdentifier(relation.databaseName)
+          : undefined;
+
+        if (relationDatabaseName !== databaseName) {
+          throw new Error(
+            `Database "${parsed.databaseName}" does not match relation "${parsed.relationName}"`,
+          );
+        }
+      }
+
       const column = requireColumnFromRelation(columnName, relation);
 
       return {
-        relationName,
+        relationName: relation.name,
         column: column,
       };
     }
@@ -73,21 +89,33 @@ function matches(
 }
 
 function parseColumnReference(reference: string): {
+  databaseName?: string;
   relationName?: string;
   columnName: string;
 } {
+  if (reference.trim() === "") {
+    throw new Error(`Invalid column reference: ${reference}`);
+  }
+
   const parts = reference.split(".");
 
+  if (parts.some((part) => part.trim() === "")) {
+    throw new Error(`Invalid column reference: ${reference}`);
+  }
+
   if (parts.length === 1) {
-    return {
-      columnName: parts[0],
-    };
+    return { columnName: parts[0] };
   }
 
   if (parts.length === 2) {
+    return { relationName: parts[0], columnName: parts[1] };
+  }
+
+  if (parts.length === 3) {
     return {
-      relationName: parts[0],
-      columnName: parts[1],
+      databaseName: parts[0],
+      relationName: parts[1],
+      columnName: parts[2],
     };
   }
 
@@ -127,7 +155,7 @@ function requireResolvedColumnFromRelations(
 
     const candidateResolvedColumns = candidateRelationColumns.map((crc) => {
       return {
-        relation: relation.name,
+        relationName: relation.name,
         column: crc,
       };
     });

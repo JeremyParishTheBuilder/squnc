@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { isStructuredContainer, isStructuredValue } from "../../src/mapping/value/StructuredValue.ts";
+import {
+  isStructuredContainer,
+  isStructuredValue,
+} from "../../src/mapping/value/StructuredValue.ts";
 
 describe("Helpers::StructuredValues", () => {
   it("isStructuredValue accepts plain nested objects", () => {

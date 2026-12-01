@@ -18,7 +18,7 @@ export function bindDeleteFrom(
   const tableName: string = stmt.table.source.name;
   const table = database.tables.requireByName(tableName);
 
-  const scope = new RelationScope([relationBindingFromTable(table)]);
+  const scope = new RelationScope([relationBindingFromTable(table, dbName)]);
 
   const whereClause = stmt.where
     ? bindPredicate(resolvePredicate(stmt.where, scope), scope)

@@ -1,11 +1,14 @@
-import { describe, it, expect, vi } from 'vitest';
-import { DiscoveryResults } from '../../../src/mapping/discovery/DiscoveryResults.js';
+import { describe, it, expect, vi } from "vitest";
+import { DiscoveryResults } from "../../../src/mapping/discovery/DiscoveryResults.js";
 import {
   DiscoveryDatabaseBuilder,
   DEFAULT_DISCOVERY_DATABASE_NAME,
 } from "../../../src/mapping/discovery/DiscoveryDatabaseBuilder.js";
 import { discoveryColumns } from "../../../src/mapping/discovery/DiscoveryResult.js";
-import { freshEngine, createTestPostgresSql } from "../../utils/engineHelpers.js";
+import {
+  freshEngine,
+  createTestPostgresSql,
+} from "../../utils/engineHelpers.js";
 
 describe("Mapping::Discovery::DiscoveryDatabaseBuilder", () => {
   describe("build()", () => {
@@ -21,14 +24,16 @@ describe("Mapping::Discovery::DiscoveryDatabaseBuilder", () => {
       const discoveryResults = new DiscoveryResults();
 
       discoveryResults.registerNodeTypes(["resultId"]);
-      
-      vi.spyOn(engine, "setCurrentDatabase").mockImplementation((databaseName) => {
-        engine.setCurrentDatabase(databaseName);
 
-        if (databaseName === DEFAULT_DISCOVERY_DATABASE_NAME) {
-          throw new Error("Simulated construction failure");
-        }
-      });
+      vi.spyOn(engine, "setCurrentDatabase").mockImplementation(
+        (databaseName) => {
+          engine.setCurrentDatabase(databaseName);
+
+          if (databaseName === DEFAULT_DISCOVERY_DATABASE_NAME) {
+            throw new Error("Simulated construction failure");
+          }
+        },
+      );
 
       expect(() => {
         DiscoveryDatabaseBuilder.build({

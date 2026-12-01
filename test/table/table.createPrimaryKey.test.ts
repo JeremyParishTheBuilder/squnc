@@ -1,15 +1,17 @@
-import { describe, it, expect } from 'vitest';
-import { buildTable, createColumnTestSpec } from '../utils/buildSchema.js';
-import { SQL_INTEGER } from '../../src/types/SqlType.js';
+import { describe, it, expect } from "vitest";
+import { buildTable, createColumnTestSpec } from "../utils/buildSchema.js";
+import { SQL_INTEGER } from "../../src/types/SqlType.js";
 
-describe('Table::createPrimaryKey', () => {
-  it('adds a primary key to the table', () => {
+describe("Table::createPrimaryKey", () => {
+  it("adds a primary key to the table", () => {
     const table = buildTable()
-      .createColumn(createColumnTestSpec({
-        name: "Id",
-        type: SQL_INTEGER,
-        nullable: false,
-      }))
+      .createColumn(
+        createColumnTestSpec({
+          name: "Id",
+          type: SQL_INTEGER,
+          nullable: false,
+        }),
+      )
       .createIndex({
         name: "PK_T1",
         columns: ["Id"],
@@ -21,18 +23,18 @@ describe('Table::createPrimaryKey', () => {
       columns: ["Id"],
     });
 
-    expect(
-      updated.requirePrimaryKey()
-    ).toBeDefined();
+    expect(updated.requirePrimaryKey()).toBeDefined();
   });
 
-  it('does not mutate original table (immutability)', () => {
+  it("does not mutate original table (immutability)", () => {
     const table = buildTable()
-      .createColumn(createColumnTestSpec({
-        name: "Id",
-        type: SQL_INTEGER,
-        nullable: false,
-      }))
+      .createColumn(
+        createColumnTestSpec({
+          name: "Id",
+          type: SQL_INTEGER,
+          nullable: false,
+        }),
+      )
       .createIndex({
         name: "PK_T1",
         columns: ["Id"],
@@ -46,18 +48,18 @@ describe('Table::createPrimaryKey', () => {
 
     expect(table.primaryKey).toBeUndefined();
 
-    expect(
-      updated.requirePrimaryKey()
-    ).toBeDefined();
+    expect(updated.requirePrimaryKey()).toBeDefined();
   });
 
-  it('throws when a primary key already exists', () => {
+  it("throws when a primary key already exists", () => {
     const table = buildTable()
-      .createColumn(createColumnTestSpec({
-        name: "Id",
-        type: SQL_INTEGER,
-        nullable: false,
-      }))
+      .createColumn(
+        createColumnTestSpec({
+          name: "Id",
+          type: SQL_INTEGER,
+          nullable: false,
+        }),
+      )
       .createIndex({
         name: "PK_T1",
         columns: ["Id"],
@@ -76,13 +78,15 @@ describe('Table::createPrimaryKey', () => {
     }).toThrow();
   });
 
-  it('throws when primary key columns are nullable', () => {
+  it("throws when primary key columns are nullable", () => {
     const table = buildTable()
-      .createColumn(createColumnTestSpec({
-        name: "Id",
-        type: SQL_INTEGER,
-        nullable: true,
-      }))
+      .createColumn(
+        createColumnTestSpec({
+          name: "Id",
+          type: SQL_INTEGER,
+          nullable: true,
+        }),
+      )
       .createIndex({
         name: "PK_T1",
         columns: ["Id"],
@@ -97,13 +101,15 @@ describe('Table::createPrimaryKey', () => {
     }).toThrow();
   });
 
-  it('allows primary key name to match backing index name', () => {
+  it("allows primary key name to match backing index name", () => {
     const table = buildTable()
-      .createColumn(createColumnTestSpec({
-        name: "Id",
-        type: SQL_INTEGER,
-        nullable: false,
-      }))
+      .createColumn(
+        createColumnTestSpec({
+          name: "Id",
+          type: SQL_INTEGER,
+          nullable: false,
+        }),
+      )
       .createIndex({
         name: "PK_T1",
         columns: ["Id"],
@@ -118,18 +124,22 @@ describe('Table::createPrimaryKey', () => {
     }).not.toThrow();
   });
 
-  it('throws when another constraint with the same name exists', () => {
+  it("throws when another constraint with the same name exists", () => {
     const table = buildTable()
-      .createColumn(createColumnTestSpec({
-        name: "Id",
-        type: SQL_INTEGER,
-        nullable: false,
-      }))
-      .createColumn(createColumnTestSpec({
-        name: "OtherId",
-        type: SQL_INTEGER,
-        nullable: false,
-      }))
+      .createColumn(
+        createColumnTestSpec({
+          name: "Id",
+          type: SQL_INTEGER,
+          nullable: false,
+        }),
+      )
+      .createColumn(
+        createColumnTestSpec({
+          name: "OtherId",
+          type: SQL_INTEGER,
+          nullable: false,
+        }),
+      )
       .createIndex({
         name: "UQ_1",
         columns: ["OtherId"],
@@ -153,13 +163,15 @@ describe('Table::createPrimaryKey', () => {
     }).toThrow();
   });
 
-  it('throws when primary key index is not unique', () => {
+  it("throws when primary key index is not unique", () => {
     const table = buildTable()
-      .createColumn(createColumnTestSpec({
-        name: "Id",
-        type: SQL_INTEGER,
-        nullable: false,
-      }))
+      .createColumn(
+        createColumnTestSpec({
+          name: "Id",
+          type: SQL_INTEGER,
+          nullable: false,
+        }),
+      )
       .createIndex({
         name: "PK_T1",
         columns: ["Id"],

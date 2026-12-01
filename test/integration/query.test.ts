@@ -1,12 +1,17 @@
-import { describe, it, expect } from 'vitest';
-import { createTestPostgresSql, freshEngine } from '../utils/engineHelpers.ts';
-import { SQL_DECIMAL, SQL_INTEGER, SQL_JSON, SQL_VARCHAR } from '../../src/types/SqlType.ts';
-import { createTableTestSpec } from '../utils/buildSchema.ts';
-import { cast, col, json_query, json_value } from '../../src/ast/dsl.ts';
-import { createTestDiscoveryResults } from '../utils/importHelpers.ts';
-import { DiscoveryDatabaseBuilder } from '../../src/mapping/discovery/DiscoveryDatabaseBuilder.ts';
+import { describe, it, expect } from "vitest";
+import { createTestPostgresSql, freshEngine } from "../utils/engineHelpers.ts";
+import {
+  SQL_DECIMAL,
+  SQL_INTEGER,
+  SQL_JSON,
+  SQL_VARCHAR,
+} from "../../src/types/SqlType.ts";
+import { createTableTestSpec } from "../utils/buildSchema.ts";
+import { cast, col, json_query, json_value, table } from "../../src/ast/dsl.ts";
+import { createTestDiscoveryResults } from "../utils/importHelpers.ts";
+import { DiscoveryDatabaseBuilder } from "../../src/mapping/discovery/DiscoveryDatabaseBuilder.ts";
 
-describe('Integration::query', () => {
+describe("Integration::query", () => {
   describe("Union All", () => {
     it("executes union all queries end-to-end", () => {
       const sql = createTestPostgresSql();
@@ -16,27 +21,35 @@ describe('Integration::query', () => {
 
       sql.begin().execute();
 
-      sql.createTable(...createTableTestSpec("UsersA", {
-        Id: {
-          type: SQL_DECIMAL,
-          nullable: false,
-        },
-        Name: {
-          type: SQL_VARCHAR,
-          nullable: false,
-        },
-      })).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("UsersA", {
+            Id: {
+              type: SQL_DECIMAL,
+              nullable: false,
+            },
+            Name: {
+              type: SQL_VARCHAR,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
-      sql.createTable(...createTableTestSpec("UsersB", {
-        Id: {
-          type: SQL_DECIMAL,
-          nullable: false,
-        },
-        Name: {
-          type: SQL_VARCHAR,
-          nullable: false,
-        },
-      })).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("UsersB", {
+            Id: {
+              type: SQL_DECIMAL,
+              nullable: false,
+            },
+            Name: {
+              type: SQL_VARCHAR,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
       sql.commit().execute();
 
@@ -63,11 +76,7 @@ describe('Integration::query', () => {
       const results = sql
         .select([col("Id"), col("Name")])
         .from("UsersA")
-        .unionAll(
-          sql
-            .select([col("Id"), col("Name")])
-            .from("UsersB")
-        )
+        .unionAll(sql.select([col("Id"), col("Name")]).from("UsersB"))
         .execute();
 
       expect(results!.rows).toEqual([
@@ -98,16 +107,20 @@ describe('Integration::query', () => {
 
       sql.begin().execute();
 
-      sql.createTable(...createTableTestSpec("Users", {
-        Id: {
-          type: SQL_DECIMAL,
-          nullable: false,
-        },
-        Name: {
-          type: SQL_VARCHAR,
-          nullable: false,
-        },
-      })).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: {
+              type: SQL_DECIMAL,
+              nullable: false,
+            },
+            Name: {
+              type: SQL_VARCHAR,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
       sql.commit().execute();
 
@@ -126,11 +139,7 @@ describe('Integration::query', () => {
       const results = sql
         .select([col("Id"), col("Name")])
         .from("Users")
-        .unionAll(
-          sql
-          .select([col("Id"), col("Name")])
-          .from("Users")
-        )
+        .unionAll(sql.select([col("Id"), col("Name")]).from("Users"))
         .execute();
 
       expect(results!.rows).toEqual([
@@ -149,19 +158,27 @@ describe('Integration::query', () => {
 
       sql.begin().execute();
 
-      sql.createTable(...createTableTestSpec("UsersA", {
-        Id: {
-          type: SQL_DECIMAL,
-          nullable: false,
-        },
-      })).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("UsersA", {
+            Id: {
+              type: SQL_DECIMAL,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
-      sql.createTable(...createTableTestSpec("UsersB", {
-        UserId: {
-          type: SQL_DECIMAL,
-          nullable: false,
-        },
-      })).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("UsersB", {
+            UserId: {
+              type: SQL_DECIMAL,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
       sql.commit().execute();
 
@@ -182,11 +199,7 @@ describe('Integration::query', () => {
       const results = sql
         .select([col("Id")])
         .from("UsersA")
-        .unionAll(
-          sql
-            .select([col("UserId")])
-            .from("UsersB")
-        )
+        .unionAll(sql.select([col("UserId")]).from("UsersB"))
         .execute();
 
       expect(results!.rows).toEqual([
@@ -203,26 +216,38 @@ describe('Integration::query', () => {
 
       sql.begin().execute();
 
-      sql.createTable(...createTableTestSpec("UsersA", {
-        Id: {
-          type: SQL_DECIMAL,
-          nullable: false,
-        },
-      })).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("UsersA", {
+            Id: {
+              type: SQL_DECIMAL,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
-      sql.createTable(...createTableTestSpec("UsersB", {
-        UserId: {
-          type: SQL_DECIMAL,
-          nullable: false,
-        },
-      })).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("UsersB", {
+            UserId: {
+              type: SQL_DECIMAL,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
-      sql.createTable(...createTableTestSpec("UsersC", {
-        UserId: {
-          type: SQL_DECIMAL,
-          nullable: false,
-        },
-      })).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("UsersC", {
+            UserId: {
+              type: SQL_DECIMAL,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
       sql.commit().execute();
 
@@ -244,16 +269,8 @@ describe('Integration::query', () => {
       const results = sql
         .select([col("Id")])
         .from("UsersA")
-        .unionAll(
-          sql
-          .select([col("UserId")])
-          .from("UsersB")
-        )
-        .unionAll(
-          sql
-          .select([col("UserId")])
-          .from("UsersC")
-        )
+        .unionAll(sql.select([col("UserId")]).from("UsersB"))
+        .unionAll(sql.select([col("UserId")]).from("UsersC"))
         .execute();
 
       expect(results!.rows).toEqual([
@@ -271,19 +288,27 @@ describe('Integration::query', () => {
 
       sql.begin().execute();
 
-      sql.createTable(...createTableTestSpec("UsersA", {
-        Id: {
-          type: SQL_INTEGER,
-          nullable: false,
-        },
-      })).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("UsersA", {
+            Id: {
+              type: SQL_INTEGER,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
-      sql.createTable(...createTableTestSpec("UsersB", {
-        Id: {
-          type: SQL_DECIMAL,
-          nullable: false,
-        },
-      })).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("UsersB", {
+            Id: {
+              type: SQL_DECIMAL,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
       sql.commit().execute();
 
@@ -304,11 +329,7 @@ describe('Integration::query', () => {
       const results = sql
         .select([col("Id")])
         .from("UsersA")
-        .unionAll(
-          sql
-            .select([col("Id")])
-            .from("UsersB")
-        )
+        .unionAll(sql.select([col("Id")]).from("UsersB"))
         .execute();
 
       expect(results!.rows).toEqual([
@@ -325,19 +346,27 @@ describe('Integration::query', () => {
 
       sql.begin().execute();
 
-      sql.createTable(...createTableTestSpec("UsersA", {
-        Id: {
-          type: SQL_DECIMAL,
-          nullable: false,
-        },
-      })).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("UsersA", {
+            Id: {
+              type: SQL_DECIMAL,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
-      sql.createTable(...createTableTestSpec("UsersB", {
-        Id: {
-          type: SQL_DECIMAL,
-          nullable: true,
-        },
-      })).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("UsersB", {
+            Id: {
+              type: SQL_DECIMAL,
+              nullable: true,
+            },
+          }),
+        )
+        .execute();
 
       sql.commit().execute();
 
@@ -358,11 +387,7 @@ describe('Integration::query', () => {
       const results = sql
         .select([col("Id")])
         .from("UsersA")
-        .unionAll(
-          sql
-            .select([col("Id")])
-            .from("UsersB")
-        )
+        .unionAll(sql.select([col("Id")]).from("UsersB"))
         .execute();
 
       expect(results!.rows).toEqual([
@@ -377,33 +402,37 @@ describe('Integration::query', () => {
       sql.createDatabase("DB1").execute();
       sql.useDatabase("DB1").execute();
 
-      sql.createTable(...createTableTestSpec("UsersA", {
-        Id: {
-          type: SQL_DECIMAL,
-          nullable: false,
-        },
-      })).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("UsersA", {
+            Id: {
+              type: SQL_DECIMAL,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
-      sql.createTable(...createTableTestSpec("UsersB", {
-        Id: {
-          type: SQL_DECIMAL,
-          nullable: false,
-        },
-        Name: {
-          type: SQL_VARCHAR,
-          nullable: false,
-        },
-      })).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("UsersB", {
+            Id: {
+              type: SQL_DECIMAL,
+              nullable: false,
+            },
+            Name: {
+              type: SQL_VARCHAR,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
       expect(() => {
         sql
           .select([col("Id")])
           .from("UsersA")
-          .unionAll(
-            sql
-              .select([col("Id"), col("Name")])
-              .from("UsersB")
-          )
+          .unionAll(sql.select([col("Id"), col("Name")]).from("UsersB"))
           .execute();
       }).toThrow();
     });
@@ -414,29 +443,33 @@ describe('Integration::query', () => {
       sql.createDatabase("DB1").execute();
       sql.useDatabase("DB1").execute();
 
-      sql.createTable(...createTableTestSpec("UsersA", {
-        Value: {
-          type: SQL_DECIMAL,
-          nullable: false,
-        },
-      })).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("UsersA", {
+            Value: {
+              type: SQL_DECIMAL,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
-      sql.createTable(...createTableTestSpec("UsersB", {
-        Value: {
-          type: SQL_VARCHAR,
-          nullable: false,
-        },
-      })).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("UsersB", {
+            Value: {
+              type: SQL_VARCHAR,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
       expect(() => {
         sql
           .select([col("Value")])
           .from("UsersA")
-          .unionAll(
-            sql
-              .select([col("Value")])
-              .from("UsersB")
-          )
+          .unionAll(sql.select([col("Value")]).from("UsersB"))
           .execute();
       }).toThrow();
     });
@@ -447,30 +480,37 @@ describe('Integration::query', () => {
       sql.createDatabase("DB1").execute();
       sql.useDatabase("DB1").execute();
 
-      sql.createTable(...createTableTestSpec("Empty", {
-        Id: {
-          type: SQL_DECIMAL,
-          nullable: false,
-        },
-      })).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("Empty", {
+            Id: {
+              type: SQL_DECIMAL,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
-      sql.createTable(...createTableTestSpec("Users", {
-        Id: {
-          type: SQL_DECIMAL,
-          nullable: false,
-        },
-      })).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: {
+              type: SQL_DECIMAL,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
-      sql.insertInto("Users", ["Id"]).values([[1], [2]]).execute();
+      sql
+        .insertInto("Users", ["Id"])
+        .values([[1], [2]])
+        .execute();
 
       const results = sql
         .select([col("Id")])
         .from("Empty")
-        .unionAll(
-          sql
-            .select([col("Id")])
-            .from("Users")
-        )
+        .unionAll(sql.select([col("Id")]).from("Users"))
         .execute();
 
       expect(results!.rows).toEqual([
@@ -485,30 +525,37 @@ describe('Integration::query', () => {
       sql.createDatabase("DB1").execute();
       sql.useDatabase("DB1").execute();
 
-      sql.createTable(...createTableTestSpec("Users", {
-        Id: {
-          type: SQL_DECIMAL,
-          nullable: false,
-        },
-      })).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: {
+              type: SQL_DECIMAL,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
-      sql.createTable(...createTableTestSpec("Empty", {
-        Id: {
-          type: SQL_DECIMAL,
-          nullable: false,
-        },
-      })).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("Empty", {
+            Id: {
+              type: SQL_DECIMAL,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
-      sql.insertInto("Users", ["Id"]).values([[1], [2]]).execute();
+      sql
+        .insertInto("Users", ["Id"])
+        .values([[1], [2]])
+        .execute();
 
       const results = sql
         .select([col("Id")])
         .from("Users")
-        .unionAll(
-          sql
-            .select([col("Id")])
-            .from("Empty")
-        )
+        .unionAll(sql.select([col("Id")]).from("Empty"))
         .execute();
 
       expect(results!.rows).toEqual([
@@ -523,28 +570,32 @@ describe('Integration::query', () => {
       sql.createDatabase("DB1").execute();
       sql.useDatabase("DB1").execute();
 
-      sql.createTable(...createTableTestSpec("EmptyA", {
-        Id: {
-          type: SQL_DECIMAL,
-          nullable: false,
-        },
-      })).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("EmptyA", {
+            Id: {
+              type: SQL_DECIMAL,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
-      sql.createTable(...createTableTestSpec("EmptyB", {
-        Id: {
-          type: SQL_DECIMAL,
-          nullable: false,
-        },
-      })).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("EmptyB", {
+            Id: {
+              type: SQL_DECIMAL,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
       const results = sql
         .select([col("Id")])
         .from("EmptyA")
-        .unionAll(
-          sql
-            .select([col("Id")])
-            .from("EmptyB")
-        )
+        .unionAll(sql.select([col("Id")]).from("EmptyB"))
         .execute();
 
       expect(results!.rows).toEqual([]);
@@ -558,18 +609,20 @@ describe('Integration::query', () => {
       sql.createDatabase("DB1").execute();
       sql.useDatabase("DB1").execute();
 
-      sql.createTable(
-        ...createTableTestSpec("Users", {
-          Id: {
-            type: SQL_DECIMAL,
-            nullable: false,
-          },
-          Name: {
-            type: SQL_VARCHAR,
-            nullable: true,
-          },
-        }),
-      ).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: {
+              type: SQL_DECIMAL,
+              nullable: false,
+            },
+            Name: {
+              type: SQL_VARCHAR,
+              nullable: true,
+            },
+          }),
+        )
+        .execute();
 
       sql.begin().execute();
 
@@ -619,31 +672,35 @@ describe('Integration::query', () => {
       sql.createDatabase("DB1").execute();
       sql.useDatabase("DB1").execute();
 
-      sql.createTable(
-        ...createTableTestSpec("UsersA", {
-          Id: {
-            type: SQL_INTEGER,
-            nullable: false,
-          },
-          Name: {
-            type: SQL_VARCHAR,
-            nullable: false,
-          },
-        }),
-      ).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("UsersA", {
+            Id: {
+              type: SQL_INTEGER,
+              nullable: false,
+            },
+            Name: {
+              type: SQL_VARCHAR,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
-      sql.createTable(
-        ...createTableTestSpec("UsersB", {
-          UserId: {
-            type: SQL_DECIMAL,
-            nullable: true,
-          },
-          UserName: {
-            type: SQL_VARCHAR,
-            nullable: true,
-          },
-        }),
-      ).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("UsersB", {
+            UserId: {
+              type: SQL_DECIMAL,
+              nullable: true,
+            },
+            UserName: {
+              type: SQL_VARCHAR,
+              nullable: true,
+            },
+          }),
+        )
+        .execute();
 
       sql.begin().execute();
 
@@ -662,11 +719,7 @@ describe('Integration::query', () => {
       const result = sql
         .select([col("Id"), col("Name")])
         .from("UsersA")
-        .unionAll(
-          sql
-            .select([col("UserId"), col("UserName")])
-            .from("UsersB"),
-        )
+        .unionAll(sql.select([col("UserId"), col("UserName")]).from("UsersB"))
         .execute();
 
       expect(result!.columns).toEqual([
@@ -724,10 +777,7 @@ describe('Integration::query', () => {
         discoveryResults,
       });
 
-      const result = sql
-        .select("*")
-        .from("discovery.chainDirectory")
-        .execute();
+      const result = sql.select("*").from("discovery.chainDirectory").execute();
 
       expect(result).toBeDefined();
       expect(result!.rows).toHaveLength(1);
@@ -752,7 +802,7 @@ describe('Integration::query', () => {
       ]);
     });
   });
-  
+
   describe("JSON expressions", () => {
     const document = {
       chain_name: "osmosis",
@@ -772,14 +822,16 @@ describe('Integration::query', () => {
       sql.createDatabase("DB1").execute();
       sql.useDatabase("DB1").execute();
 
-      sql.createTable(
-        ...createTableTestSpec("Documents", {
-          Document: {
-            type: SQL_JSON,
-            nullable: false,
-          },
-        }),
-      ).execute();
+      sql
+        .createTable(
+          ...createTableTestSpec("Documents", {
+            Document: {
+              type: SQL_JSON,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
 
       sql.begin().execute();
 
@@ -801,9 +853,7 @@ describe('Integration::query', () => {
         .from("Documents")
         .execute();
 
-      expect(result!.rows.map((row) => row.values)).toEqual([
-        ["osmosis"],
-      ]);
+      expect(result!.rows.map((row) => row.values)).toEqual([["osmosis"]]);
     });
 
     it("extracts a nested scalar with JSON_VALUE", () => {
@@ -814,9 +864,7 @@ describe('Integration::query', () => {
         .from("Documents")
         .execute();
 
-      expect(result!.rows.map((row) => row.values)).toEqual([
-        ["12"],
-      ]);
+      expect(result!.rows.map((row) => row.values)).toEqual([["12"]]);
     });
 
     it("casts a JSON_VALUE result to a numeric type", () => {
@@ -824,15 +872,14 @@ describe('Integration::query', () => {
 
       const result = sql
         .select([
-          cast(json_value(col("Document"), "$.codebase.version"))
-          .as(SQL_DECIMAL),
+          cast(json_value(col("Document"), "$.codebase.version")).as(
+            SQL_DECIMAL,
+          ),
         ])
         .from("Documents")
         .execute();
 
-      expect(result!.rows.map((row) => row.values)).toEqual([
-        [12],
-      ]);
+      expect(result!.rows.map((row) => row.values)).toEqual([[12]]);
     });
 
     it("extracts a nested object with JSON_QUERY", () => {
@@ -856,9 +903,99 @@ describe('Integration::query', () => {
         .from("Documents")
         .execute();
 
-      expect(result!.rows.map((row) => row.values)).toEqual([
-        [[1, 2, 3]],
-      ]);
+      expect(result!.rows.map((row) => row.values)).toEqual([[[1, 2, 3]]]);
+    });
+  });
+
+  describe("qualified column references", () => {
+    it("resolves database-qualified column references in multi-relation queries", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: {
+              type: SQL_INTEGER,
+              nullable: false,
+              primaryKey: true,
+            },
+            Name: {
+              type: SQL_VARCHAR,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
+
+      sql
+        .createTable(
+          ...createTableTestSpec("Profiles", {
+            UserId: {
+              type: SQL_INTEGER,
+              nullable: false,
+            },
+            DisplayName: {
+              type: SQL_VARCHAR,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
+
+      sql
+        .insertInto("Users", ["Id", "Name"])
+        .values([
+          [1, "Alice"],
+          [2, "Bob"],
+        ])
+        .execute();
+
+      sql
+        .insertInto("Profiles", ["UserId", "DisplayName"])
+        .values([
+          [1, "Alice Query"],
+          [2, "Bob Query"],
+        ])
+        .execute();
+
+      const results = sql
+        .select([col("DB1.u.Name"), col("DB1.p.DisplayName")])
+        .from(table("DB1.Users").as("u"))
+        .innerJoin(table("DB1.Profiles").as("p"))
+        .on(col("DB1.u.Id").eq(col("DB1.p.UserId")))
+        .where(col("DB1.p.UserId").eq(2))
+        .fetch();
+
+      expect(results.rows.map((r) => r.values)).toEqual([["Bob", "Bob Query"]]);
+    });
+
+    it("rejects mismatched database qualifiers in queries", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: {
+              type: SQL_INTEGER,
+              nullable: false,
+              primaryKey: true,
+            },
+          }),
+        )
+        .execute();
+
+      expect(() =>
+        sql
+          .select([col("OTHER_DB.Users.Id")])
+          .from(table("DB1.Users"))
+          .fetch(),
+      ).toThrow();
     });
   });
 });

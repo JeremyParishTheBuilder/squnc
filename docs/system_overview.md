@@ -41,7 +41,7 @@ The two Mapping paths are distinct operations, not a mandatory linear sequence. 
 - Automatic relational schema inference from structured payloads
 - Automatic representation of nested objects and arrays through columns and child tables
 - Database construction and population from inferred schemas and discovery results
-- Ordered SQL-based Import rulesets with transactional execution and reports
+- Ordered Import rulesets containing SQL and inference instructions, with transactional execution and structured reports.
 - SQL expressions for computed values and data transformations
 - Immutable relational database representation
 - SQL-like DDL, DML, and query support
@@ -75,7 +75,7 @@ The two Mapping paths are distinct operations, not a mandatory linear sequence. 
 - Discovery results retain payloads, metadata, captures, physical identities, and parent relationships.
 - Schema inference observes selected discovery payloads to derive relational tables, columns, types, and nullability.
 - Database construction combines an inferred schema with discovery results to build and populate relational objects.
-- Custom Import exposes discovery results through a relational staging source and executes ordered SQL-based rulesets against a target database.
+- Custom Import executes ordered SQL and inference instructions against a target database. SQL instructions use the relational discovery staging source, while inference instructions materialize selected discovery node types from in-memory DiscoveryResults.
 - `MappingOrchestrator` coordinates Discovery, staging database creation, inferred database construction, and custom Import. Inferred construction is explicit; `import()` does not automatically invoke it.
 - The Engine manages relational state and transactions.
 - Semantic analysis resolves schema references and compiles executable mutations and queries.

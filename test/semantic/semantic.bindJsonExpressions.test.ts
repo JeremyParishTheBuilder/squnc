@@ -1,15 +1,19 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { Database } from '../../src/relational/Database.js';
-import { ExecutionContext } from '../../src/engine/ExecutionContext.js';
-import { SemanticAnalyzer } from '../../src/semantic/SemanticAnalyzer.js';
-import { Engine } from '../../src/engine/Engine.js';
-import { freshEngine } from '../utils/engineHelpers.js';
-import { SelectBuilder } from '../../src/statements/index.ts';
-import { bindQuery } from '../../src/semantic/query.ts';
-import { buildDatabase, buildTable, createColumnTestSpec } from '../utils/buildSchema.ts';
-import { SQL_DECIMAL, SQL_JSON, SQL_VARCHAR } from '../../src/types/SqlType.ts';
-import { cast, col, json_query, json_value } from '../../src/ast/dsl.ts';
-import type { ExpressionNode } from '../../src/ast/expression/ExpressionNode.ts';
+import { describe, it, expect, beforeEach } from "vitest";
+import { Database } from "../../src/relational/Database.js";
+import { ExecutionContext } from "../../src/engine/ExecutionContext.js";
+import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
+import { Engine } from "../../src/engine/Engine.js";
+import { freshEngine } from "../utils/engineHelpers.js";
+import { SelectBuilder } from "../../src/statements/index.ts";
+import { bindQuery } from "../../src/semantic/query.ts";
+import {
+  buildDatabase,
+  buildTable,
+  createColumnTestSpec,
+} from "../utils/buildSchema.ts";
+import { SQL_DECIMAL, SQL_JSON, SQL_VARCHAR } from "../../src/types/SqlType.ts";
+import { cast, col, json_query, json_value } from "../../src/ast/dsl.ts";
+import type { ExpressionNode } from "../../src/ast/expression/ExpressionNode.ts";
 
 describe("SemanticAnalyzer::bindJsonExpressions", () => {
   let engine: Engine;
@@ -30,16 +34,20 @@ describe("SemanticAnalyzer::bindJsonExpressions", () => {
 
   function createTestSemantic() {
     const documents = buildTable({ name: "Documents" })
-      .createColumn(createColumnTestSpec({
-        name: "Document",
-        type: SQL_JSON,
-        nullable: false,
-      }))
-      .createColumn(createColumnTestSpec({
-        name: "Text",
-        type: SQL_VARCHAR,
-        nullable: true,
-      }))
+      .createColumn(
+        createColumnTestSpec({
+          name: "Document",
+          type: SQL_JSON,
+          nullable: false,
+        }),
+      )
+      .createColumn(
+        createColumnTestSpec({
+          name: "Text",
+          type: SQL_VARCHAR,
+          nullable: true,
+        }),
+      )
       .addRows([
         [
           {
@@ -53,8 +61,7 @@ describe("SemanticAnalyzer::bindJsonExpressions", () => {
         ],
       ]);
 
-    const database = buildDatabase()
-      .addTable(documents);
+    const database = buildDatabase().addTable(documents);
 
     engine.databases = engine.databases.add(database);
     engine.beginTx();
@@ -85,10 +92,7 @@ describe("SemanticAnalyzer::bindJsonExpressions", () => {
       const semantic = createTestSemantic();
 
       expect(() =>
-        bindSelect(
-          semantic,
-          json_value(col("Text"), "$.chain_name"),
-        ),
+        bindSelect(semantic, json_value(col("Text"), "$.chain_name")),
       ).toThrow();
     });
   });
@@ -109,10 +113,7 @@ describe("SemanticAnalyzer::bindJsonExpressions", () => {
       const semantic = createTestSemantic();
 
       expect(() =>
-        bindSelect(
-          semantic,
-          json_query(col("Text"), "$.metadata"),
-        ),
+        bindSelect(semantic, json_query(col("Text"), "$.metadata")),
       ).toThrow();
     });
   });
@@ -123,10 +124,7 @@ describe("SemanticAnalyzer::bindJsonExpressions", () => {
 
       const plan = bindSelect(
         semantic,
-        json_value(
-          json_query(col("Document"), "$.metadata"),
-          "$.network",
-        ),
+        json_value(json_query(col("Document"), "$.metadata"), "$.network"),
       );
 
       expect(plan.columns[0].type).toBe(SQL_VARCHAR);
@@ -137,10 +135,7 @@ describe("SemanticAnalyzer::bindJsonExpressions", () => {
 
       const plan = bindSelect(
         semantic,
-        json_query(
-          json_query(col("Document"), "$.metadata"),
-          "$.network",
-        ),
+        json_query(json_query(col("Document"), "$.metadata"), "$.network"),
       );
 
       expect(plan.columns[0].type).toBe(SQL_JSON);
@@ -151,9 +146,7 @@ describe("SemanticAnalyzer::bindJsonExpressions", () => {
 
       const plan = bindSelect(
         semantic,
-        cast(
-          json_value(col("Document"), "$.version"),
-        ).as(SQL_DECIMAL),
+        cast(json_value(col("Document"), "$.version")).as(SQL_DECIMAL),
       );
 
       expect(plan.columns[0].type).toBe(SQL_DECIMAL);

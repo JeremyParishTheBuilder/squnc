@@ -1,19 +1,22 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { Database } from '../../src/relational/Database.js';
-import { ExecutionContext } from '../../src/engine/ExecutionContext.js';
-import { SemanticAnalyzer } from '../../src/semantic/SemanticAnalyzer.js';
-import { InsertIntoBuilder, UpdateSetBuilder } from '../../src/statements/index.js';
+import { describe, it, expect, beforeEach } from "vitest";
+import { Database } from "../../src/relational/Database.js";
+import { ExecutionContext } from "../../src/engine/ExecutionContext.js";
+import { SemanticAnalyzer } from "../../src/semantic/SemanticAnalyzer.js";
+import {
+  InsertIntoBuilder,
+  UpdateSetBuilder,
+} from "../../src/statements/index.js";
 
-import { Engine } from '../../src/engine/Engine.js';
-import { buildDatabase, buildTable } from '../utils/buildSchema.js';
-import { freshEngine } from '../utils/engineHelpers.js';
-import { col } from '../../src/ast/dsl.js';
-import { bindInsertInto } from '../../src/semantic/insertInto.js';
-import { DEFAULT } from '../../src/dialect/keywords.js';
-import { bindUpdateSet } from '../../src/semantic/updateSet.js';
-import type { Table } from '../../src/relational/Table.js';
-import type { ColumnPolicy } from '../../src/relational/Column.js';
-import { SQL_DECIMAL, SQL_VARCHAR } from '../../src/types/SqlType.js';
+import { Engine } from "../../src/engine/Engine.js";
+import { buildDatabase, buildTable } from "../utils/buildSchema.js";
+import { freshEngine } from "../utils/engineHelpers.js";
+import { col } from "../../src/ast/dsl.js";
+import { bindInsertInto } from "../../src/semantic/insertInto.js";
+import { DEFAULT } from "../../src/dialect/keywords.js";
+import { bindUpdateSet } from "../../src/semantic/updateSet.js";
+import type { Table } from "../../src/relational/Table.js";
+import type { ColumnPolicy } from "../../src/relational/Column.js";
+import { SQL_DECIMAL, SQL_VARCHAR } from "../../src/types/SqlType.js";
 
 let engine: Engine;
 
@@ -32,8 +35,7 @@ function createSemantic(database: Database) {
 }
 
 function installDatabase(table: Table): Database {
-  const database = buildDatabase()
-    .addTable(table);
+  const database = buildDatabase().addTable(table);
 
   engine.databases = engine.databases.add(database);
   engine.beginTx();
@@ -41,9 +43,7 @@ function installDatabase(table: Table): Database {
   return database;
 }
 
-function createUsers(
-  policy: Partial<ColumnPolicy>,
-): Table {
+function createUsers(policy: Partial<ColumnPolicy>): Table {
   const users = buildTable({ name: "Users" })
     .createColumn(
       {
@@ -69,7 +69,6 @@ function createUsers(
   return users;
 }
 
-
 describe("INSERT", () => {
   it("rejects an explicit value when auto-increment explicit values are disallowed", () => {
     const users = createUsers({
@@ -80,14 +79,9 @@ describe("INSERT", () => {
     const database = installDatabase(users);
     const semantic = createSemantic(database);
 
-    const builder = new InsertIntoBuilder(
-      "Users",
-      ["Id", "Name"],
-    );
+    const builder = new InsertIntoBuilder("Users", ["Id", "Name"]);
 
-    builder.values([
-      [42, "Bob"],
-    ]);
+    builder.values([[42, "Bob"]]);
 
     const stmt = builder.createStatement();
 
@@ -100,18 +94,12 @@ describe("INSERT", () => {
       autoIncrementAllowsExplicitDefault: true,
     });
 
-
     const database = installDatabase(users);
     const semantic = createSemantic(database);
 
-    const builder = new InsertIntoBuilder(
-      "Users",
-      ["Id", "Name"],
-    );
+    const builder = new InsertIntoBuilder("Users", ["Id", "Name"]);
 
-    builder.values([
-      [42, "Bob"],
-    ]);
+    builder.values([[42, "Bob"]]);
 
     const stmt = builder.createStatement();
 
@@ -124,18 +112,12 @@ describe("INSERT", () => {
       autoIncrementAllowsExplicitDefault: false,
     });
 
-
     const database = installDatabase(users);
     const semantic = createSemantic(database);
 
-    const builder = new InsertIntoBuilder(
-      "Users",
-      ["Id", "Name"],
-    );
+    const builder = new InsertIntoBuilder("Users", ["Id", "Name"]);
 
-    builder.values([
-      [DEFAULT, "Bob"],
-    ]);
+    builder.values([[DEFAULT, "Bob"]]);
 
     const stmt = builder.createStatement();
 
@@ -148,18 +130,12 @@ describe("INSERT", () => {
       autoIncrementAllowsExplicitDefault: true,
     });
 
-
     const database = installDatabase(users);
     const semantic = createSemantic(database);
 
-    const builder = new InsertIntoBuilder(
-      "Users",
-      ["Id", "Name"],
-    );
+    const builder = new InsertIntoBuilder("Users", ["Id", "Name"]);
 
-    builder.values([
-      [DEFAULT, "Bob"],
-    ]);
+    builder.values([[DEFAULT, "Bob"]]);
 
     const stmt = builder.createStatement();
 
@@ -174,7 +150,6 @@ describe("UPDATE", () => {
       autoIncrementAllowsExplicitDefault: true,
     });
 
-
     const database = installDatabase(users);
     const semantic = createSemantic(database);
 
@@ -184,9 +159,7 @@ describe("UPDATE", () => {
       Id: 42,
     });
 
-    builder.where(
-      col("Id").eq(10),
-    );
+    builder.where(col("Id").eq(10));
 
     const stmt = builder.createStatement();
 
@@ -199,7 +172,6 @@ describe("UPDATE", () => {
       autoIncrementAllowsExplicitDefault: true,
     });
 
-
     const database = installDatabase(users);
     const semantic = createSemantic(database);
 
@@ -209,9 +181,7 @@ describe("UPDATE", () => {
       Id: 42,
     });
 
-    builder.where(
-      col("Id").eq(10),
-    );
+    builder.where(col("Id").eq(10));
 
     const stmt = builder.createStatement();
 
@@ -224,7 +194,6 @@ describe("UPDATE", () => {
       autoIncrementAllowsExplicitDefault: false,
     });
 
-
     const database = installDatabase(users);
     const semantic = createSemantic(database);
 
@@ -234,9 +203,7 @@ describe("UPDATE", () => {
       Id: DEFAULT,
     });
 
-    builder.where(
-      col("Id").eq(10),
-    );
+    builder.where(col("Id").eq(10));
 
     const stmt = builder.createStatement();
 
@@ -258,9 +225,7 @@ describe("UPDATE", () => {
       Id: DEFAULT,
     });
 
-    builder.where(
-      col("Id").eq(10),
-    );
+    builder.where(col("Id").eq(10));
 
     const stmt = builder.createStatement();
 

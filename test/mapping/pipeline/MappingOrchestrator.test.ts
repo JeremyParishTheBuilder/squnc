@@ -9,6 +9,7 @@ import { SQL_VARCHAR } from "../../../src/types/SqlType.ts";
 import type { InlineColumnSpec } from "../../../src/relational/Column.js";
 import { ImportRuleset } from "../../../src/mapping/import/ImportRuleset.ts";
 import { col } from "../../../src/ast/dsl.ts";
+import { IMPORT_INSTRUCTION_TYPE } from "../../../src/mapping/import/ImportInstruction.ts";
 
 describe("MappingOrchestrator", () => {
   it("discovers the test registry and imports chain directory names", () => {
@@ -20,13 +21,13 @@ describe("MappingOrchestrator", () => {
     const engine = registry.engine(engineName);
     const mapping = new MappingOrchestrator();
 
-    const discoveryRoot =
-      exampleChainRegistry_DiscoveryDefinition();
+    const discoveryRoot = exampleChainRegistry_DiscoveryDefinition();
 
-    mapping.discovery(discoveryRoot);
+    const discoveryResults = mapping.discovery(discoveryRoot);
 
     const report = mapping.import<PostgresInputBatch>({
       engine,
+      discoveryResults,
       businessDatabaseName: "Test Registry",
       ruleset: exampleChainRegistry_ImportRuleset,
     });
@@ -34,19 +35,16 @@ describe("MappingOrchestrator", () => {
     // Verify that the import completed and committed.
     expect(report.passed).toBe(true);
     expect(report.committed).toBe(true);
-    expect(report.instructionResults.map(
-      (result) => result.status,
-    )).toEqual(["succeeded"]);
+    expect(report.instructionResults.map((result) => result.status)).toEqual([
+      "succeeded",
+    ]);
 
     // Verify the actual imported data.
     const sql = engine.input() as PostgresInputBatch;
 
     sql.useDatabase("test registry").execute();
 
-    const result = sql
-      .select("*")
-      .from("Chains")
-      .execute();
+    const result = sql.select("*").from("Chains").execute();
 
     const chainNames = result!.rows
       .map((row) => row.values[0] as string)
@@ -74,13 +72,15 @@ describe("MappingOrchestrator", () => {
     sql.createDatabase("Test Registry").execute();
     sql.useDatabase("test registry").execute();
 
-    sql.createTable("Existing", [
-      {
-        name: "name",
-        type: SQL_VARCHAR,
-        nullable: false,
-      } as InlineColumnSpec,
-    ]).execute();
+    sql
+      .createTable("Existing", [
+        {
+          name: "name",
+          type: SQL_VARCHAR,
+          nullable: false,
+        } as InlineColumnSpec,
+      ])
+      .execute();
 
     const mapping = new MappingOrchestrator();
     mapping.discovery(exampleChainRegistry_DiscoveryDefinition());
@@ -92,15 +92,18 @@ describe("MappingOrchestrator", () => {
         ImportRuleset.create({
           name: "Intentional Import Failure",
         }).withInstruction({
+          type: IMPORT_INSTRUCTION_TYPE.SQL,
           name: "Create Existing Table",
           statements: [
-            sql.createTable("Existing", [
-              {
-                name: "name",
-                type: SQL_VARCHAR,
-                nullable: false,
-              } as InlineColumnSpec,
-            ]).asStatement(),
+            sql
+              .createTable("Existing", [
+                {
+                  name: "name",
+                  type: SQL_VARCHAR,
+                  nullable: false,
+                } as InlineColumnSpec,
+              ])
+              .asStatement(),
           ],
         }),
     });
@@ -124,13 +127,15 @@ describe("MappingOrchestrator", () => {
     sql.createDatabase("Test Registry").execute();
     sql.useDatabase("test registry").execute();
 
-    sql.createTable("Existing", [
-      {
-        name: "name",
-        type: SQL_VARCHAR,
-        nullable: false,
-      } as InlineColumnSpec,
-    ]).execute();
+    sql
+      .createTable("Existing", [
+        {
+          name: "name",
+          type: SQL_VARCHAR,
+          nullable: false,
+        } as InlineColumnSpec,
+      ])
+      .execute();
 
     const mapping = new MappingOrchestrator();
     mapping.discovery(exampleChainRegistry_DiscoveryDefinition());
@@ -143,45 +148,50 @@ describe("MappingOrchestrator", () => {
           name: "Import Rollback Test",
         })
           .withInstruction({
+            type: IMPORT_INSTRUCTION_TYPE.SQL,
             name: "Create Temporary Table",
             statements: [
-              sql.createTable("Temporary", [
-                {
-                  name: "name",
-                  type: SQL_VARCHAR,
-                  nullable: false,
-                } as InlineColumnSpec,
-              ]).asStatement(),
+              sql
+                .createTable("Temporary", [
+                  {
+                    name: "name",
+                    type: SQL_VARCHAR,
+                    nullable: false,
+                  } as InlineColumnSpec,
+                ])
+                .asStatement(),
             ],
           })
           .withInstruction({
+            type: IMPORT_INSTRUCTION_TYPE.SQL,
             name: "Fail On Existing Table",
             statements: [
-              sql.createTable("Existing", [
-                {
-                  name: "name",
-                  type: SQL_VARCHAR,
-                  nullable: false,
-                } as InlineColumnSpec,
-              ]).asStatement(),
+              sql
+                .createTable("Existing", [
+                  {
+                    name: "name",
+                    type: SQL_VARCHAR,
+                    nullable: false,
+                  } as InlineColumnSpec,
+                ])
+                .asStatement(),
             ],
           }),
     });
 
     expect(report.passed).toBe(false);
     expect(report.committed).toBe(false);
-    expect(report.instructionResults.map(
-      (result) => result.status,
-    )).toEqual(["succeeded", "failed"]);
+    expect(report.instructionResults.map((result) => result.status)).toEqual([
+      "succeeded",
+      "failed",
+    ]);
 
     // The first instruction succeeded, but its table should
     // no longer exist after the transaction was rolled back.
     const query = engine.input() as PostgresInputBatch;
     query.useDatabase("test registry").execute();
 
-    expect(() =>
-      query.select("*").from("Temporary").execute(),
-    ).toThrow();
+    expect(() => query.select("*").from("Temporary").execute()).toThrow();
   });
 
   it("infers and builds a business database from discovery results", () => {
@@ -196,10 +206,7 @@ describe("MappingOrchestrator", () => {
 
     mapping.discovery(exampleChainRegistry_DiscoveryDefinition());
 
-    const result = mapping.buildBusinessDatabase(
-      engine,
-      databaseName,
-    );
+    const result = mapping.buildBusinessDatabase(engine, databaseName);
 
     expect(result).toBe(databaseName);
 
@@ -218,8 +225,7 @@ describe("MappingOrchestrator", () => {
       .from("chainFile")
       .execute();
 
-    const chainNames = queryResult!.rows
-      .map((row) => row.values[0] as string);
+    const chainNames = queryResult!.rows.map((row) => row.values[0] as string);
 
     expect(chainNames).toContain("cosmoshub");
   });
@@ -235,8 +241,6 @@ describe("MappingOrchestrator", () => {
 
     expect(() =>
       mapping.buildBusinessDatabase(engine, "Inferred Registry"),
-    ).toThrow(
-      "Discovery must run before building the business database.",
-    );
+    ).toThrow("Discovery must run before building the business database.");
   });
 });

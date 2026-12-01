@@ -1,29 +1,35 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from "vitest";
 import {
   buildTable,
   buildTableWithForeignKey,
   createCheckTestSpec,
   createColumnTestSpec,
-} from '../utils/buildSchema.js';
-import { SQL_DECIMAL, SQL_INTEGER } from '../../src/types/SqlType.js';
+} from "../utils/buildSchema.js";
+import { SQL_DECIMAL, SQL_INTEGER } from "../../src/types/SqlType.js";
 
-describe('Table::renameConstraints', () => {
+describe("Table::renameConstraints", () => {
   function buildTableWithConstraints() {
     return buildTable()
-      .createColumn(createColumnTestSpec({
-        name: "Id",
-        type: SQL_INTEGER,
-        nullable: false,
-      }))
-      .createColumn(createColumnTestSpec({
-        name: "Age",
-        type: SQL_DECIMAL,
-      }))
-      .createColumn(createColumnTestSpec({
-        name: "Email",
-        type: SQL_INTEGER,
-        nullable: false,
-      }))
+      .createColumn(
+        createColumnTestSpec({
+          name: "Id",
+          type: SQL_INTEGER,
+          nullable: false,
+        }),
+      )
+      .createColumn(
+        createColumnTestSpec({
+          name: "Age",
+          type: SQL_DECIMAL,
+        }),
+      )
+      .createColumn(
+        createColumnTestSpec({
+          name: "Email",
+          type: SQL_INTEGER,
+          nullable: false,
+        }),
+      )
       .createIndex({
         name: "PK_Users",
         columns: ["Id"],
@@ -42,12 +48,14 @@ describe('Table::renameConstraints', () => {
         name: "UQ_Users_Email",
         using: "UQ_Users_Email",
       })
-      .createCheck(createCheckTestSpec({
+      .createCheck(
+        createCheckTestSpec({
           name: "CHK_PositiveAge",
-      }));
+        }),
+      );
   }
 
-  it('renames a check constraint', () => {
+  it("renames a check constraint", () => {
     const table = buildTableWithConstraints();
 
     const updated = table.renameConstraints([
@@ -57,7 +65,7 @@ describe('Table::renameConstraints', () => {
     expect(updated.checks.requireByName("CHK_AdultAge")).toBeDefined();
   });
 
-  it('renames a unique constraint', () => {
+  it("renames a unique constraint", () => {
     const table = buildTableWithConstraints();
 
     const updated = table.renameConstraints([
@@ -67,7 +75,7 @@ describe('Table::renameConstraints', () => {
     expect(updated.uniques.requireByName("UQ_Users_Contact")).toBeDefined();
   });
 
-  it('renames a foreign key constraint', () => {
+  it("renames a foreign key constraint", () => {
     const table = buildTableWithForeignKey();
 
     const updated = table.renameConstraints([
@@ -78,11 +86,11 @@ describe('Table::renameConstraints', () => {
     ]);
 
     expect(
-      updated.foreignKeys.requireByName("FK_Users_Organizations_New")
+      updated.foreignKeys.requireByName("FK_Users_Organizations_New"),
     ).toBeDefined();
   });
 
-  it('renames a primary key constraint', () => {
+  it("renames a primary key constraint", () => {
     const table = buildTableWithConstraints();
 
     const updated = table.renameConstraints([
@@ -92,7 +100,7 @@ describe('Table::renameConstraints', () => {
     expect(updated.primaryKey?.name).toBe("PK_Users_New");
   });
 
-  it('removes old constraint names', () => {
+  it("removes old constraint names", () => {
     const table = buildTableWithConstraints();
 
     const updated = table.renameConstraints([
@@ -106,7 +114,7 @@ describe('Table::renameConstraints', () => {
     expect(updated.getConstraintByName("PK_Users")).toBeUndefined();
   });
 
-  it('does not mutate the original table', () => {
+  it("does not mutate the original table", () => {
     const table = buildTableWithConstraints();
 
     const updated = table.renameConstraints([
@@ -117,7 +125,7 @@ describe('Table::renameConstraints', () => {
     expect(updated.checks.requireByName("CHK_AdultAge")).toBeDefined();
   });
 
-  it('supports case-insensitive source lookup', () => {
+  it("supports case-insensitive source lookup", () => {
     const table = buildTableWithConstraints();
 
     const updated = table.renameConstraints([
@@ -127,17 +135,15 @@ describe('Table::renameConstraints', () => {
     expect(updated.checks.requireByName("CHK_AdultAge")).toBeDefined();
   });
 
-  it('throws when a constraint does not exist', () => {
+  it("throws when a constraint does not exist", () => {
     const table = buildTableWithConstraints();
 
     expect(() => {
-      table.renameConstraints([
-        { from: "MissingConstraint", to: "CHK_New" },
-      ]);
+      table.renameConstraints([{ from: "MissingConstraint", to: "CHK_New" }]);
     }).toThrow();
   });
 
-  it('throws when another constraint already uses a destination name', () => {
+  it("throws when another constraint already uses a destination name", () => {
     const table = buildTableWithConstraints();
 
     expect(() => {
@@ -147,7 +153,7 @@ describe('Table::renameConstraints', () => {
     }).toThrow();
   });
 
-  it('throws when destination names are duplicated', () => {
+  it("throws when destination names are duplicated", () => {
     const table = buildTableWithConstraints();
 
     expect(() => {
@@ -158,7 +164,7 @@ describe('Table::renameConstraints', () => {
     }).toThrow();
   });
 
-  it('throws when a source constraint is duplicated', () => {
+  it("throws when a source constraint is duplicated", () => {
     const table = buildTableWithConstraints();
 
     expect(() => {
@@ -169,7 +175,7 @@ describe('Table::renameConstraints', () => {
     }).toThrow();
   });
 
-  it('supports swapping names across constraint types', () => {
+  it("supports swapping names across constraint types", () => {
     const table = buildTableWithConstraints();
 
     const updated = table.renameConstraints([
@@ -181,7 +187,7 @@ describe('Table::renameConstraints', () => {
     expect(updated.uniques.requireByName("CHK_PositiveAge")).toBeDefined();
   });
 
-  it('supports cycling names across three constraint types', () => {
+  it("supports cycling names across three constraint types", () => {
     const table = buildTableWithConstraints();
 
     const updated = table.renameConstraints([
@@ -195,13 +201,13 @@ describe('Table::renameConstraints', () => {
     expect(updated.checks.requireByName("PK_Users")).toBeDefined();
   });
 
-  it('returns the same table for an empty rename list', () => {
+  it("returns the same table for an empty rename list", () => {
     const table = buildTableWithConstraints();
 
     expect(table.renameConstraints([])).toBe(table);
   });
 
-  it('returns the same table when all names are unchanged', () => {
+  it("returns the same table when all names are unchanged", () => {
     const table = buildTableWithConstraints();
 
     const updated = table.renameConstraints([
@@ -211,7 +217,7 @@ describe('Table::renameConstraints', () => {
     expect(updated).toBe(table);
   });
 
-  it('does not partially apply renames when a later rename fails', () => {
+  it("does not partially apply renames when a later rename fails", () => {
     const table = buildTableWithConstraints();
 
     expect(() => {

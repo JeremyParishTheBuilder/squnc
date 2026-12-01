@@ -1,15 +1,17 @@
-import { describe, it, expect } from 'vitest';
-import { buildTable, createColumnTestSpec } from '../utils/buildSchema.js';
-import { SQL_VARCHAR } from '../../src/types/SqlType.js';
+import { describe, it, expect } from "vitest";
+import { buildTable, createColumnTestSpec } from "../utils/buildSchema.js";
+import { SQL_VARCHAR } from "../../src/types/SqlType.js";
 
 describe("Table::removeUnique", () => {
   it("removes a unique constraint", () => {
     const table = buildTable()
-      .createColumn(createColumnTestSpec({
-        name: "Email",
-        type: SQL_VARCHAR,
-        nullable: false,
-      }))
+      .createColumn(
+        createColumnTestSpec({
+          name: "Email",
+          type: SQL_VARCHAR,
+          nullable: false,
+        }),
+      )
       .createIndex({
         name: "UQ_Email",
         columns: ["Email"],
@@ -29,11 +31,13 @@ describe("Table::removeUnique", () => {
 
   it("does not mutate original table (immutability)", () => {
     const table = buildTable()
-      .createColumn(createColumnTestSpec({
-        name: "Email",
-        type: SQL_VARCHAR,
-        nullable: false,
-      }))
+      .createColumn(
+        createColumnTestSpec({
+          name: "Email",
+          type: SQL_VARCHAR,
+          nullable: false,
+        }),
+      )
       .createIndex({
         name: "UQ_Email",
         columns: ["Email"],
@@ -46,9 +50,7 @@ describe("Table::removeUnique", () => {
 
     const updated = table.removeUnique("UQ_Email");
 
-    expect(
-      table.uniques.requireByName("UQ_Email")
-    ).toBeDefined();
+    expect(table.uniques.requireByName("UQ_Email")).toBeDefined();
 
     expect(() => {
       updated.uniques.requireByName("UQ_Email");
@@ -65,11 +67,13 @@ describe("Table::removeUnique", () => {
 
   it("removes an internal backing index when removing the unique constraint", () => {
     const table = buildTable()
-      .createColumn(createColumnTestSpec({
-        name: "Email",
-        type: SQL_VARCHAR,
-        nullable: false,
-      }))
+      .createColumn(
+        createColumnTestSpec({
+          name: "Email",
+          type: SQL_VARCHAR,
+          nullable: false,
+        }),
+      )
       .createIndex({
         name: "UQ_Email",
         columns: ["Email"],
@@ -89,11 +93,13 @@ describe("Table::removeUnique", () => {
 
   it("preserves an internal backing index while another constraint references it", () => {
     const table = buildTable()
-      .createColumn(createColumnTestSpec({
-        name: "Email",
-        type: SQL_VARCHAR,
-        nullable: false,
-      }))
+      .createColumn(
+        createColumnTestSpec({
+          name: "Email",
+          type: SQL_VARCHAR,
+          nullable: false,
+        }),
+      )
       .createIndex({
         name: "I_Email",
         columns: ["Email"],
@@ -114,8 +120,7 @@ describe("Table::removeUnique", () => {
     expect(afterFirstRemoval.indexes.getByName("I_Email")).toBeDefined();
     expect(afterFirstRemoval.uniques.getByName("UQ_Email_2")).toBeDefined();
 
-    const afterSecondRemoval =
-      afterFirstRemoval.removeUnique("UQ_Email_2");
+    const afterSecondRemoval = afterFirstRemoval.removeUnique("UQ_Email_2");
 
     expect(afterSecondRemoval.indexes.getByName("I_Email")).toBeUndefined();
   });

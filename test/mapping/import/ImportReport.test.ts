@@ -1,21 +1,25 @@
-import { describe, it, expect } from 'vitest';
-import { createTestPostgresSql, freshEngine } from '../../utils/engineHelpers.js';
-import { SQL_INTEGER } from '../../../src/types/SqlType.js';
-import { createTableTestSpec } from '../../utils/buildSchema.js';
-import { ImportReport } from '../../../src/mapping/import/ImportReport.js';
-import { ImportInstruction } from '../../../src/mapping/import/ImportInstruction.js';
+import { describe, it, expect } from "vitest";
+import {
+  createTestPostgresSql,
+  freshEngine,
+} from "../../utils/engineHelpers.js";
+import { SQL_INTEGER } from "../../../src/types/SqlType.js";
+import { createTableTestSpec } from "../../utils/buildSchema.js";
+import { ImportReport } from "../../../src/mapping/import/ImportReport.js";
+import {
+  ImportInstruction,
+  SqlImportInstruction,
+} from "../../../src/mapping/import/ImportInstruction.js";
 import {
   ImportInstructionResult,
-  type ImportInstructionStatus
-} from '../../../src/mapping/import/ImportInstructionResult.js';
-import { ImportRuleset } from '../../../src/mapping/import/ImportRuleset.js';
+  type ImportInstructionStatus,
+} from "../../../src/mapping/import/ImportInstructionResult.js";
+import { ImportRuleset } from "../../../src/mapping/import/ImportRuleset.js";
 
-function createTestInstruction(
-  name = "Test Instruction",
-): ImportInstruction {
+function createTestInstruction(name = "Test Instruction"): ImportInstruction {
   const sql = createTestPostgresSql(freshEngine());
 
-  return new ImportInstruction({
+  return new SqlImportInstruction({
     name,
     statements: [
       sql
@@ -47,8 +51,7 @@ describe("ImportReport", () => {
     const first = createTestInstruction("First Instruction");
     const second = createTestInstruction("Second Instruction");
 
-    const ruleset = ImportRuleset
-      .create({ name: "Test Import" })
+    const ruleset = ImportRuleset.create({ name: "Test Import" })
       .withInstruction(first)
       .withInstruction(second);
 
@@ -71,9 +74,9 @@ describe("ImportReport", () => {
   it("fails when an instruction fails", () => {
     const instruction = createTestInstruction();
 
-    const ruleset = ImportRuleset
-      .create({ name: "Test Import" })
-      .withInstruction(instruction);
+    const ruleset = ImportRuleset.create({
+      name: "Test Import",
+    }).withInstruction(instruction);
 
     const failedResult = new ImportInstructionResult({
       instruction,
@@ -100,8 +103,7 @@ describe("ImportReport", () => {
     const second = createTestInstruction("Second Instruction");
     const third = createTestInstruction("Third Instruction");
 
-    const ruleset = ImportRuleset
-      .create({ name: "Test Import" })
+    const ruleset = ImportRuleset.create({ name: "Test Import" })
       .withInstruction(first)
       .withInstruction(second)
       .withInstruction(third);
@@ -132,15 +134,13 @@ describe("ImportReport", () => {
   it("fails if the transaction was not committed", () => {
     const instruction = createTestInstruction();
 
-    const ruleset = ImportRuleset
-      .create({ name: "Test Import" })
-      .withInstruction(instruction);
+    const ruleset = ImportRuleset.create({
+      name: "Test Import",
+    }).withInstruction(instruction);
 
     const report = new ImportReport({
       ruleset,
-      instructionResults: [
-        createInstructionResult(instruction),
-      ],
+      instructionResults: [createInstructionResult(instruction)],
       committed: false,
     });
 
@@ -151,15 +151,13 @@ describe("ImportReport", () => {
   it("serializes the ruleset and instruction results", () => {
     const instruction = createTestInstruction("Create Test Table");
 
-    const ruleset = ImportRuleset
-      .create({ name: "Test Import" })
-      .withInstruction(instruction);
+    const ruleset = ImportRuleset.create({
+      name: "Test Import",
+    }).withInstruction(instruction);
 
     const report = new ImportReport({
       ruleset,
-      instructionResults: [
-        createInstructionResult(instruction),
-      ],
+      instructionResults: [createInstructionResult(instruction)],
       committed: true,
     });
 
@@ -169,8 +167,86 @@ describe("ImportReport", () => {
     expect(json.passed).toBe(true);
     expect(json.committed).toBe(true);
     expect(json.instructionResults).toHaveLength(1);
-    expect(json.instructionResults[0].instruction)
-      .toBe("Create Test Table");
+    expect(json.instructionResults[0].instruction).toBe("Create Test Table");
     expect(json.instructionResults[0].status).toBe("succeeded");
+  });
+
+  it("passes when an empty ruleset commits", () => {
+    const ruleset = ImportRuleset.create({
+      name: "Empty Import",
+    });
+
+    const report = new ImportReport({
+      ruleset,
+      instructionResults: [],
+      committed: true,
+    });
+
+    expect(report.passed).toBe(true);
+    expect(report.failed).toBe(false);
+    expect(report.committed).toBe(true);
+    expect(report.instructionResults).toEqual([]);
+    expect(report.failedInstructions).toEqual([]);
+    expect(report.failedInstructionCount).toBe(0);
+  });
+
+  it("counts multiple failed instructions", () => {
+    const first = createTestInstruction("First Instruction");
+    const second = createTestInstruction("Second Instruction");
+    const third = createTestInstruction("Third Instruction");
+
+    const ruleset = ImportRuleset.create({ name: "Test Import" })
+      .withInstruction(first)
+      .withInstruction(second)
+      .withInstruction(third);
+
+    const results = [
+      new ImportInstructionResult({
+        instruction: first,
+        status: "failed",
+        error: "Error: First failure",
+      }),
+      createInstructionResult(second),
+      new ImportInstructionResult({
+        instruction: third,
+        status: "failed",
+        error: "Error: Third failure",
+      }),
+    ];
+
+    const report = new ImportReport({
+      ruleset,
+      instructionResults: results,
+      committed: false,
+    });
+
+    expect(report.failed).toBe(true);
+    expect(report.passed).toBe(false);
+    expect(report.failedInstructions).toEqual([results[0], results[2]]);
+    expect(report.failedInstructionCount).toBe(2);
+  });
+
+  it("preserves an immutable snapshot of instruction results", () => {
+    const instruction = createTestInstruction();
+    const ruleset = ImportRuleset.create({
+      name: "Test Import",
+    }).withInstruction(instruction);
+
+    const results = [createInstructionResult(instruction)];
+
+    const report = new ImportReport({
+      ruleset,
+      instructionResults: results,
+      committed: true,
+    });
+
+    results.push(
+      new ImportInstructionResult({
+        instruction,
+        status: "notExecuted",
+      }),
+    );
+
+    expect(report.instructionResults).toHaveLength(1);
   });
 });

@@ -1,6 +1,8 @@
 import { Immutable } from "../../infrastructure/Immutable.js";
 import {
   ImportInstruction,
+  InferImportInstruction,
+  SqlImportInstruction,
   type ImportInstructionSpec,
 } from "./ImportInstruction.js";
 
@@ -32,10 +34,30 @@ export class ImportRuleset extends Immutable {
   withInstruction(
     instruction: ImportInstruction | ImportInstructionSpec,
   ): ImportRuleset {
-    const importInstruction =
-      instruction instanceof ImportInstruction
-        ? instruction
-        : new ImportInstruction(instruction);
+    let importInstruction;
+
+    switch (instruction.type) {
+      case "sql":
+        importInstruction =
+          instruction instanceof SqlImportInstruction
+            ? instruction
+            : new SqlImportInstruction(instruction);
+
+        break;
+
+      case "infer":
+        importInstruction =
+          instruction instanceof InferImportInstruction
+            ? instruction
+            : new InferImportInstruction(instruction);
+
+        break;
+
+      default: {
+        const exhaustiveCheck: never = instruction;
+        throw new Error(`Unsupported ImportInstruction: ${exhaustiveCheck}`);
+      }
+    }
 
     return this.with({
       instructions: [

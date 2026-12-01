@@ -1,15 +1,17 @@
-import { describe, it, expect } from 'vitest';
-import { buildTable, createColumnTestSpec } from '../utils/buildSchema.js';
-import { SQL_VARCHAR } from '../../src/types/SqlType.js';
+import { describe, it, expect } from "vitest";
+import { buildTable, createColumnTestSpec } from "../utils/buildSchema.js";
+import { SQL_VARCHAR } from "../../src/types/SqlType.js";
 
 describe("Table::createUnique", () => {
   it("adds a unique constraint to the table", () => {
     const table = buildTable()
-      .createColumn(createColumnTestSpec({
-        name: "Email",
-        type: SQL_VARCHAR,
-        nullable: false,
-      }))
+      .createColumn(
+        createColumnTestSpec({
+          name: "Email",
+          type: SQL_VARCHAR,
+          nullable: false,
+        }),
+      )
       .createIndex({
         name: "UQ_Email",
         columns: ["Email"],
@@ -21,18 +23,18 @@ describe("Table::createUnique", () => {
       using: "UQ_Email",
     });
 
-    expect(
-      updated.uniques.requireByName("UQ_Email")
-    ).toBeDefined();
+    expect(updated.uniques.requireByName("UQ_Email")).toBeDefined();
   });
 
   it("does not mutate original table (immutability)", () => {
     const table = buildTable()
-      .createColumn(createColumnTestSpec({
-        name: "Email",
-        type: SQL_VARCHAR,
-        nullable: false,
-      }))
+      .createColumn(
+        createColumnTestSpec({
+          name: "Email",
+          type: SQL_VARCHAR,
+          nullable: false,
+        }),
+      )
       .createIndex({
         name: "UQ_Email",
         columns: ["Email"],
@@ -48,18 +50,17 @@ describe("Table::createUnique", () => {
       table.uniques.requireByName("UQ_Email");
     }).toThrow();
 
-    expect(
-      updated.uniques.requireByName("UQ_Email")
-    ).toBeDefined();
+    expect(updated.uniques.requireByName("UQ_Email")).toBeDefined();
   });
 
   it("throws when referenced index does not exist", () => {
-    const table = buildTable()
-      .createColumn(createColumnTestSpec({
+    const table = buildTable().createColumn(
+      createColumnTestSpec({
         name: "Email",
         type: SQL_VARCHAR,
         nullable: false,
-      }));
+      }),
+    );
 
     expect(() => {
       table.createUnique({
@@ -71,11 +72,13 @@ describe("Table::createUnique", () => {
 
   it("throws when referenced index is not unique", () => {
     const table = buildTable()
-      .createColumn(createColumnTestSpec({
-        name: "Email",
-        type: SQL_VARCHAR,
-        nullable: false,
-      }))
+      .createColumn(
+        createColumnTestSpec({
+          name: "Email",
+          type: SQL_VARCHAR,
+          nullable: false,
+        }),
+      )
       .createIndex({
         name: "IDX_Email",
         columns: ["Email"],
@@ -92,11 +95,13 @@ describe("Table::createUnique", () => {
 
   it("allows unique name to match backing index name", () => {
     const table = buildTable()
-      .createColumn(createColumnTestSpec({
-        name: "Email",
-        type: SQL_VARCHAR,
-        nullable: false,
-      }))
+      .createColumn(
+        createColumnTestSpec({
+          name: "Email",
+          type: SQL_VARCHAR,
+          nullable: false,
+        }),
+      )
       .createIndex({
         name: "UQ_Email",
         columns: ["Email"],
@@ -113,16 +118,20 @@ describe("Table::createUnique", () => {
 
   it("throws when another constraint with the same name exists", () => {
     const table = buildTable()
-      .createColumn(createColumnTestSpec({
-        name: "Id",
-        type: SQL_VARCHAR,
-        nullable: false,
-      }))
-      .createColumn(createColumnTestSpec({
-        name: "Email",
-        type: SQL_VARCHAR,
-        nullable: false,
-      }))
+      .createColumn(
+        createColumnTestSpec({
+          name: "Id",
+          type: SQL_VARCHAR,
+          nullable: false,
+        }),
+      )
+      .createColumn(
+        createColumnTestSpec({
+          name: "Email",
+          type: SQL_VARCHAR,
+          nullable: false,
+        }),
+      )
       .createIndex({
         name: "PK_Test",
         columns: ["Id"],

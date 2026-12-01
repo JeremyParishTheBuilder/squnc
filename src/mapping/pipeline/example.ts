@@ -13,7 +13,7 @@ export function runExampleMappingOrchestration(
   const mapping = new MappingOrchestrator();
 
   const discoveryRoot = exampleChainRegistry_DiscoveryDefinition();
-  mapping.discovery(discoveryRoot);
+  const discoveryResults = mapping.discovery(discoveryRoot);
 
   const engine = EngineRegistry.getInstance().engine(engineName);
 
@@ -21,6 +21,7 @@ export function runExampleMappingOrchestration(
 
   mapping.import<PostgresInputBatch>({
     engine,
+    discoveryResults,
     businessDatabaseName,
     discoveryDatabaseName,
     ruleset: exampleChainRegistry_ImportRuleset,

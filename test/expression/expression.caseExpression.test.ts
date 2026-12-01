@@ -1,34 +1,33 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from "vitest";
 import { case_, col } from "../../src/ast/dsl.js";
-import { ComparisonPredicate } from '../../src/evaluation/predicate/ComparisonPredicate.js';
-import { ColumnExpression } from '../../src/evaluation/expression/ColumnExpression.js';
-import { LiteralExpression } from '../../src/evaluation/expression/LiteralExpression.js';
-import { type RowView } from '../../src/relational/RowView.js';
-import { CaseExpression } from '../../src/evaluation/expression/CaseExpression.js';
+import { ComparisonPredicate } from "../../src/evaluation/predicate/ComparisonPredicate.js";
+import { ColumnExpression } from "../../src/evaluation/expression/ColumnExpression.js";
+import { LiteralExpression } from "../../src/evaluation/expression/LiteralExpression.js";
+import { type RowView } from "../../src/relational/RowView.js";
+import { CaseExpression } from "../../src/evaluation/expression/CaseExpression.js";
 
-describe('Expression::caseExpression', () => {
+describe("Expression::caseExpression", () => {
   it("evaluates first matching CASE branch", () => {
-    const expr = 
-      new CaseExpression([{ 
-      when:
-        new ComparisonPredicate(
-          new ColumnExpression(0),
-          "eq",
-          new LiteralExpression(1)
-        ),
-      then:
-        new LiteralExpression("one")
-      },{
-      when:
-        new ComparisonPredicate(
-          new ColumnExpression(0),
-          "eq",
-          new LiteralExpression(2)
-        ),
-      then:
-        new LiteralExpression("two")
-      }],
-      new LiteralExpression("other")
+    const expr = new CaseExpression(
+      [
+        {
+          when: new ComparisonPredicate(
+            new ColumnExpression(0),
+            "eq",
+            new LiteralExpression(1),
+          ),
+          then: new LiteralExpression("one"),
+        },
+        {
+          when: new ComparisonPredicate(
+            new ColumnExpression(0),
+            "eq",
+            new LiteralExpression(2),
+          ),
+          then: new LiteralExpression("two"),
+        },
+      ],
+      new LiteralExpression("other"),
     );
 
     const row1 = { index: 0, values: [1] } as RowView;
@@ -42,8 +41,10 @@ describe('Expression::caseExpression', () => {
 
   it("case builder constructs correct expression tree", () => {
     const expr = case_()
-      .when(col("Id").eq(1)).then("A")
-      .when(col("Id").eq(2)).then("B") 
+      .when(col("Id").eq(1))
+      .then("A")
+      .when(col("Id").eq(2))
+      .then("B")
       .else("C");
 
     expect(expr.kind).toBe("case");
@@ -51,11 +52,8 @@ describe('Expression::caseExpression', () => {
   });
 
   it("allows column expressions in CASE ELSE", () => {
-    const expr = case_()
-      .when(col("Id").eq(1)).then(10)
-      .else(col("Id"));
+    const expr = case_().when(col("Id").eq(1)).then(10).else(col("Id"));
 
     expect(expr.kind).toBe("case");
   });
-
 });

@@ -174,41 +174,50 @@ Rulesets contain import operations, not database lifecycle management. The targe
 
 Custom Import rulesets may query and transform the inferred business database, provided it has been constructed before Import executes and the Import operation targets that database.
 
+## Import
+
+Import transforms discovered data into relational structures. It operates on `DiscoveryResults` and supports two types of import instructions: SQL instructions and inference instructions.
+
+Import instructions are discriminated by their `type` property:
+
+- **SQL instructions** contain an ordered sequence of SQL statements. They perform explicit relational operations against the databases available to the import execution context.
+- **Inference instructions** identify a discovery node type to materialize into the business database. They use `SchemaBuilder` and `DatabaseBuilder` to infer and construct relational structures from in-memory `DiscoveryResults`, optionally applying inference configuration through `InferOptions`.
+
+Both instruction types are part of the same Import execution model. SQL provides explicit control over relational transformations, while inference provides a means of materializing discovered structures without requiring every table and column to be defined manually.
+
+Import does not perform physical discovery or business validation.
+
+### Import Rulesets
+
+An `ImportRuleset` defines an ordered collection of named import instructions.
+
+Each instruction represents a distinct import operation. Instructions may execute SQL statements or materialize a discovery node type through inference. The order of instructions is significant: later instructions may depend on tables or data produced by earlier instructions.
+
+Rulesets provide the declarative definition of an import operation, while the Import Engine is responsible for validating and executing that definition.
+
+Rulesets may combine SQL and inference instructions. This allows inferred relational structures to be materialized and subsequently transformed through SQL within the same import transaction.
+
 ### Import Engine
 
-`ImportEngine` executes a ruleset against a specified database using the supplied `Engine` and `InputBatch` type.
+The `ImportEngine` coordinates the execution of an `ImportRuleset` against a target business database.
 
-Its responsibilities include:
+Before execution, the Import Engine performs preflight validation. This includes validating the instruction configuration, ensuring that the target business database exists, requiring the discovery database when SQL instructions are present, requiring `DiscoveryResults` when inference instructions are present, and rejecting SQL statements that attempt to control transaction boundaries or database selection.
 
-- Making supplied discovery results available to SQL queries.
-- Selecting the target database.
-- Executing instructions and statements in order.
-- Committing successful imports.
-- Rolling back changes when a statement fails.
-- Producing an `ImportReport` describing execution outcomes.
+Inference instructions operate directly on in-memory `DiscoveryResults`. SQL instructions execute against the databases available to the SQL execution context, including the discovery staging database when required.
 
-Transaction-control and database-selection operations are not permitted inside import instructions because the engine manages the import transaction and target database selection.
+After preflight validation, instructions execute in declared order within a transaction against the target business database. The Import Engine controls the transaction lifecycle. Individual instructions cannot independently begin, commit, or select databases.
 
-An `ImportReport` records the execution outcome. Failures during setup or before reportable statement execution may propagate as exceptions rather than produce a report.
+If all instructions succeed, the transaction commits. If an instruction fails, the transaction is rolled back, preventing earlier successful instructions from leaving partial changes in the target database.
 
-## Mapping Orchestration
+Execution outcomes are represented by an `ImportReport`, which records instruction results, failures and whether the import committed. Preflight errors are raised before transactional execution, while instruction execution failures are represented in the report.
 
-`MappingOrchestrator` coordinates Discovery, inferred database construction, and custom Import without combining their responsibilities.
+## Orchestration
 
-Its operations include:
+`MappingOrchestrator` coordinates the Mapping pipeline, including Discovery and Import.
 
-- `discovery(root)` — execute a `DiscoveryRoot` and retain the resulting `DiscoveryResults`.
-- `buildDiscoveryDatabase(engine, databaseName)` — expose discovery results as a relational staging database.
-- `buildBusinessDatabase(engine, databaseName, nodeType)` — infer a schema and construct a populated business database.
-- `import(spec)` — ensure the target database exists, then execute a custom Import ruleset.
+The orchestrator ensures that the target business database exists before invoking `ImportEngine.import()`. Import execution is driven by the supplied `ImportRuleset`; inference is not automatically invoked to build the entire business database.
 
-Discovery must run before the other operations that depend on its results.
-
-`import()` ensures that the target database exists through `Engine.ensureDatabase()`. An existing database is preserved; a missing database is created before import execution. The method does not automatically call `buildBusinessDatabase()`.
-
-The orchestrator retains the latest discovery results and import report. A new Discovery run invalidates the previous import report. Building a new business database also invalidates the previous report.
-
-The orchestrator coordinates operations but does not implement SQL execution or transaction management itself.
+Inference is performed only when explicitly defined through inference instructions. This allows the orchestrator to coordinate a controlled import process in which selected discovery node types are materialized and subsequently transformed through SQL instructions, rather than implicitly constructing every inferred structure.
 
 ## Downstream Responsibilities
 

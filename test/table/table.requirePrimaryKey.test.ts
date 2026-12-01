@@ -1,9 +1,9 @@
-import { describe, it, expect } from 'vitest';
-import { buildTable } from '../utils/buildSchema';
-import { SQL_VARCHAR } from '../../src/types/SqlType.ts';
+import { describe, it, expect } from "vitest";
+import { buildTable } from "../utils/buildSchema";
+import { SQL_VARCHAR } from "../../src/types/SqlType.ts";
 
-describe('Table::requirePrimaryKey', () => {
-  it('returns the primary key', () => {
+describe("Table::requirePrimaryKey", () => {
+  it("returns the primary key", () => {
     const table = buildTable()
       .createColumn({
         name: "Id",
@@ -20,12 +20,10 @@ describe('Table::requirePrimaryKey', () => {
         using: "PK_T1",
       });
 
-    expect(
-      table.requirePrimaryKey()
-    ).toBeDefined();
+    expect(table.requirePrimaryKey()).toBeDefined();
   });
 
-  it('throws when no primary key exists', () => {
+  it("throws when no primary key exists", () => {
     const table = buildTable();
 
     expect(() => {

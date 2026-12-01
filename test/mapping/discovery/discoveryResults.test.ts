@@ -1,9 +1,9 @@
-import { describe, it, expect } from 'vitest';
-import { DiscoveryIdentity } from '../../../src/mapping/discovery/DiscoveryIdentity.js';
-import { DiscoveryResults } from '../../../src/mapping/discovery/DiscoveryResults.js';
-import { DiscoveryResult } from '../../../src/mapping/discovery/DiscoveryResult.js';
+import { describe, it, expect } from "vitest";
+import { DiscoveryIdentity } from "../../../src/mapping/discovery/DiscoveryIdentity.js";
+import { DiscoveryResults } from "../../../src/mapping/discovery/DiscoveryResults.js";
+import { DiscoveryResult } from "../../../src/mapping/discovery/DiscoveryResult.js";
 
-describe('Discovery::DiscoveryResults', () => {
+describe("Discovery::DiscoveryResults", () => {
   const identity = DiscoveryIdentity.empty();
   const captures = new Map();
 

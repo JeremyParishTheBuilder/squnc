@@ -1,8 +1,8 @@
-import { describe, it, expect } from 'vitest';
-import { createTestPostgresSql } from '../utils/engineHelpers.ts';
-import { SQL_INTEGER } from '../../src/types/SqlType.ts';
-import { createTableTestSpec } from '../utils/buildSchema.ts';
-import { col } from '../../src/ast/dsl.ts';
+import { describe, it, expect } from "vitest";
+import { createTestPostgresSql } from "../utils/engineHelpers.ts";
+import { SQL_INTEGER } from "../../src/types/SqlType.ts";
+import { createTableTestSpec } from "../utils/buildSchema.ts";
+import { col } from "../../src/ast/dsl.ts";
 
 describe("Integration::InputBatch", () => {
   describe("statement execution", () => {
@@ -24,7 +24,10 @@ describe("Integration::InputBatch", () => {
           )
           .execute();
 
-        sql.insertInto("Users", ["Id"]).values([[42]]).execute();
+        sql
+          .insertInto("Users", ["Id"])
+          .values([[42]])
+          .execute();
       }).not.toThrow();
 
       const result = sql.select("*").from("Users").execute();
@@ -112,7 +115,10 @@ describe("Integration::InputBatch", () => {
         )
         .execute();
 
-      sql.insertInto("Users", ["Id"]).values([[1], [2]]).execute();
+      sql
+        .insertInto("Users", ["Id"])
+        .values([[1], [2]])
+        .execute();
 
       sql
         .insertInto("UsersCopy", ["Id"])
@@ -141,7 +147,10 @@ describe("Integration::InputBatch", () => {
         )
         .execute();
 
-      sql.insertInto("Users", ["Id"]).values([[1], [2]]).execute();
+      sql
+        .insertInto("Users", ["Id"])
+        .values([[1], [2]])
+        .execute();
 
       sql
         .createTable(...createTableTestSpec("UsersCopy"))

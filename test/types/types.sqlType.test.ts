@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from "vitest";
 import {
   SQL_BOOLEAN,
   SQL_DATE,
@@ -41,15 +41,19 @@ describe("SqlType", () => {
     });
 
     it("compares TIMESTAMP precision", () => {
-      expect(isSameType(
-        { kind: "timestamp", precision: 3 },
-        { kind: "timestamp", precision: 3 },
-      )).toBe(true);
+      expect(
+        isSameType(
+          { kind: "timestamp", precision: 3 },
+          { kind: "timestamp", precision: 3 },
+        ),
+      ).toBe(true);
 
-      expect(isSameType(
-        { kind: "timestamp", precision: 3 },
-        { kind: "timestamp", precision: 6 },
-      )).toBe(false);
+      expect(
+        isSameType(
+          { kind: "timestamp", precision: 3 },
+          { kind: "timestamp", precision: 6 },
+        ),
+      ).toBe(false);
     });
   });
 
@@ -123,21 +127,11 @@ describe("SqlType", () => {
     });
 
     it("matches valid timestamp strings", () => {
-      expect(
-        matchesSqlType(
-          "2026-08-19 13:42:17",
-          SQL_TIMESTAMP,
-        ),
-      ).toBe(true);
+      expect(matchesSqlType("2026-08-19 13:42:17", SQL_TIMESTAMP)).toBe(true);
     });
 
     it("rejects invalid timestamp strings", () => {
-      expect(
-        matchesSqlType(
-          "2026-08-19 25:42:17",
-          SQL_TIMESTAMP,
-        ),
-      ).toBe(false);
+      expect(matchesSqlType("2026-08-19 25:42:17", SQL_TIMESTAMP)).toBe(false);
     });
 
     it("accepts null for every SQL type", () => {
@@ -161,24 +155,17 @@ describe("SqlType", () => {
     });
 
     it("casts a valid date string to DATE", () => {
-      expect(
-        castValue("2026-08-19", SQL_DATE),
-      ).toBe("2026-08-19");
+      expect(castValue("2026-08-19", SQL_DATE)).toBe("2026-08-19");
     });
 
     it("casts a valid timestamp string to TIMESTAMP", () => {
-      expect(
-        castValue(
-          "2026-08-19T13:42:17Z",
-          SQL_TIMESTAMP,
-        ),
-      ).toBe("2026-08-19 13:42:17Z");
+      expect(castValue("2026-08-19T13:42:17Z", SQL_TIMESTAMP)).toBe(
+        "2026-08-19 13:42:17Z",
+      );
     });
 
     it("rejects an invalid date", () => {
-      expect(() =>
-        castValue("2026-02-30", SQL_DATE),
-      ).toThrow();
+      expect(() => castValue("2026-02-30", SQL_DATE)).toThrow();
     });
 
     it("returns null unchanged", () => {

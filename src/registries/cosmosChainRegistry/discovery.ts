@@ -45,7 +45,7 @@ export const chainRegistry_DiscoveryDefinition = () => {
   const assetsArrayNode = new DiscoveryNode({
     navigator: new StructuredObjectNavigator(),
     matcher: propertyName().eq("assets"),
-    nodeType: "assetsArrayNode",
+    nodeType: "assetsArray",
     children: [assetNode],
   });
 

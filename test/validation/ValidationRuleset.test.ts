@@ -58,13 +58,13 @@ describe("ValidationRuleset::withRule", () => {
   });
 
   it("preserves existing rules", () => {
-    const firstRule =  createTestRule();
+    const firstRule = createTestRule();
 
     const secondRule = createTestRule();
 
-    const ruleset = ValidationRuleset
-      .create({ name: "Test Rules" })
-      .withRule(firstRule);
+    const ruleset = ValidationRuleset.create({ name: "Test Rules" }).withRule(
+      firstRule,
+    );
 
     const updated = ruleset.withRule(secondRule);
 
@@ -76,9 +76,9 @@ describe("ValidationRuleset::getRule", () => {
   it("returns a rule by name", () => {
     const rule = createTestRule();
 
-    const ruleset = ValidationRuleset
-      .create({ name: "Test Rules" })
-      .withRule(rule);
+    const ruleset = ValidationRuleset.create({ name: "Test Rules" }).withRule(
+      rule,
+    );
 
     expect(ruleset.getRule("Test Rule")).toBe(rule);
   });
@@ -96,9 +96,9 @@ describe("ValidationRuleset::requireRule", () => {
   it("returns a rule by name", () => {
     const rule = createTestRule();
 
-    const ruleset = ValidationRuleset
-      .create({ name: "Test Rules" })
-      .withRule(rule);
+    const ruleset = ValidationRuleset.create({ name: "Test Rules" }).withRule(
+      rule,
+    );
 
     expect(ruleset.requireRule("Test Rule")).toBe(rule);
   });

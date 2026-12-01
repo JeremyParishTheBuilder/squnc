@@ -23,34 +23,35 @@ export function createTestSql(engine?: Engine) {
   return (engine ?? freshEngine()).input();
 }
 
-export function createTestPostgresSql(
-  engine?: Engine,
-): PostgresInputBatch {
+export function createTestPostgresSql(engine?: Engine): PostgresInputBatch {
   if (engine && engine.dialect !== Dialect.Postgres) {
-    throw new Error(`Cannot create Batch with mismatching Engine: (${engine.dialect})`);
+    throw new Error(
+      `Cannot create Batch with mismatching Engine: (${engine.dialect})`,
+    );
   }
-  return (engine ?? freshEngine(Dialect.Postgres))
-    .input() as PostgresInputBatch;
+  return (
+    engine ?? freshEngine(Dialect.Postgres)
+  ).input() as PostgresInputBatch;
 }
 
-export function createTestSqlServerSql(
-  engine?: Engine,
-): SqlServerInputBatch {
+export function createTestSqlServerSql(engine?: Engine): SqlServerInputBatch {
   if (engine && engine.dialect !== Dialect.SQLServer) {
-    throw new Error(`Cannot create Batch with mismatching Engine: (${engine.dialect})`);
+    throw new Error(
+      `Cannot create Batch with mismatching Engine: (${engine.dialect})`,
+    );
   }
-  return (engine ?? freshEngine(Dialect.SQLServer))
-    .input() as SqlServerInputBatch;
+  return (
+    engine ?? freshEngine(Dialect.SQLServer)
+  ).input() as SqlServerInputBatch;
 }
 
-export function createTestMySqlSql(
-  engine?: Engine,
-): MySqlInputBatch {
+export function createTestMySqlSql(engine?: Engine): MySqlInputBatch {
   if (engine && engine.dialect !== Dialect.MySQL) {
-    throw new Error(`Cannot create Batch with mismatching Engine: (${engine.dialect})`);
+    throw new Error(
+      `Cannot create Batch with mismatching Engine: (${engine.dialect})`,
+    );
   }
-  return (engine ?? freshEngine(Dialect.MySQL))
-    .input() as MySqlInputBatch;
+  return (engine ?? freshEngine(Dialect.MySQL)).input() as MySqlInputBatch;
 }
 
 export function createTestTableProjection(

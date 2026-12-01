@@ -1,10 +1,9 @@
-import { describe, it, expect } from 'vitest';
-import { buildDatabase } from '../utils/buildSchema.js';
+import { describe, it, expect } from "vitest";
+import { buildDatabase } from "../utils/buildSchema.js";
 
-describe('Database::requireTable', () => {
-  it('returns an existing table', () => {
-    const database = buildDatabase()
-      .createTable({name: "T1"});
+describe("Database::requireTable", () => {
+  it("returns an existing table", () => {
+    const database = buildDatabase().createTable({ name: "T1" });
 
     const table = database.tables.requireByName("T1");
 
@@ -12,7 +11,7 @@ describe('Database::requireTable', () => {
     expect(table.name).toBe("T1");
   });
 
-  it('throws when table does not exist', () => {
+  it("throws when table does not exist", () => {
     const database = buildDatabase();
 
     expect(() => {
@@ -20,20 +19,13 @@ describe('Database::requireTable', () => {
     }).toThrow();
   });
 
-  it('retrieves a table regardless of casing', () => {
-    const database = buildDatabase()
-      .createTable({name: "Users"});
+  it("retrieves a table regardless of casing", () => {
+    const database = buildDatabase().createTable({ name: "Users" });
 
-    expect(
-      database.tables.requireByName("users")
-    ).toBeDefined();
+    expect(database.tables.requireByName("users")).toBeDefined();
 
-    expect(
-      database.tables.requireByName("USERS")
-    ).toBeDefined();
+    expect(database.tables.requireByName("USERS")).toBeDefined();
 
-    expect(
-      database.tables.requireByName("UsErS")
-    ).toBeDefined();
+    expect(database.tables.requireByName("UsErS")).toBeDefined();
   });
 });

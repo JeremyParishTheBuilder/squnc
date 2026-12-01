@@ -1,16 +1,14 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from "vitest";
 import {
   buildCompositeKeyDatabase,
   buildDatabase,
   buildParentChildDatabase,
-  buildTable
-} from '../utils/buildSchema.js';
+  buildTable,
+} from "../utils/buildSchema.js";
 
-describe('Database::removeColumn', () => {
-
-  it('removes a column from the correct table', () => {
-
-    const table = buildTable({name: "t1", columns: ["c1"]});
+describe("Database::removeColumn", () => {
+  it("removes a column from the correct table", () => {
+    const table = buildTable({ name: "t1", columns: ["c1"] });
 
     const db = buildDatabase().addTable(table);
 
@@ -21,14 +19,11 @@ describe('Database::removeColumn', () => {
     expect(() => updatedTable.columns.requireByName("C1")).toThrow();
   });
 
-  it('does not affect other tables', () => {
+  it("does not affect other tables", () => {
+    const table1 = buildTable({ name: "t1", columns: ["c1"] });
+    const table2 = buildTable({ name: "t2", columns: ["c1"] });
 
-    const table1 = buildTable({name: "t1", columns: ["c1"]});
-    const table2 = buildTable({name: "t2", columns: ["c1"]});
-
-    const db = buildDatabase()
-      .addTable(table1)
-      .addTable(table2);
+    const db = buildDatabase().addTable(table1).addTable(table2);
 
     const updatedDb = db.removeColumn("T1", "C1");
 
@@ -37,55 +32,32 @@ describe('Database::removeColumn', () => {
     expect(updatedTable2.columns.requireByName("C1")).toBeDefined();
   });
 
-  it('throws when parent column is referenced by a foreign key', () => {
+  it("throws when parent column is referenced by a foreign key", () => {
     const db = buildParentChildDatabase();
 
-    expect(() =>
-      db.removeColumn(
-        "Parent",
-        "id",
-      )
-    ).toThrow();
+    expect(() => db.removeColumn("Parent", "id")).toThrow();
   });
 
-  it('throws when child column is referenced by a foreign key', () => {
+  it("throws when child column is referenced by a foreign key", () => {
     const db = buildParentChildDatabase();
 
-    expect(() =>
-      db.removeColumn(
-        "Child",
-        "ref",
-      )
-    ).toThrow();
+    expect(() => db.removeColumn("Child", "ref")).toThrow();
   });
 
-  it('rejects removing parent columns used by composite foreign keys', () => {
-
+  it("rejects removing parent columns used by composite foreign keys", () => {
     const db = buildCompositeKeyDatabase();
 
-    expect(() =>
-      db.removeColumn(
-        "Parent",
-        "c1",
-      )
-    ).toThrow();
+    expect(() => db.removeColumn("Parent", "c1")).toThrow();
   });
 
-  it('rejects removing parent columns used by composite foreign keys', () => {
-
+  it("rejects removing parent columns used by composite foreign keys", () => {
     const db = buildCompositeKeyDatabase();
 
-    expect(() =>
-      db.removeColumn(
-        "Child",
-        "c1",
-      )
-    ).toThrow();
+    expect(() => db.removeColumn("Child", "c1")).toThrow();
   });
 
-  it('allows removal when no foreign key references exist', () => {
-
-    const table = buildTable({name: "t1", columns: ["c1"]});
+  it("allows removal when no foreign key references exist", () => {
+    const table = buildTable({ name: "t1", columns: ["c1"] });
 
     const db = buildDatabase().addTable(table);
 
@@ -96,9 +68,8 @@ describe('Database::removeColumn', () => {
     expect(() => updatedTable.columns.requireByName("a")).toThrow();
   });
 
-  it('does not mutate original database (immutability)', () => {
-
-    const table = buildTable({name: "t1", columns: ["c1"]});
+  it("does not mutate original database (immutability)", () => {
+    const table = buildTable({ name: "t1", columns: ["c1"] });
 
     const db = buildDatabase().addTable(table);
 
@@ -110,5 +81,4 @@ describe('Database::removeColumn', () => {
     expect(originalTable.columns.requireByName("c1")).toBeDefined();
     expect(() => updatedTable.columns.requireByName("c1")).toThrow();
   });
-
 });

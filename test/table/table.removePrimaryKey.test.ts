@@ -1,15 +1,17 @@
-import { describe, it, expect } from 'vitest';
-import { buildTable, createColumnTestSpec } from '../utils/buildSchema.js';
-import { SQL_INTEGER } from '../../src/types/SqlType.js';
+import { describe, it, expect } from "vitest";
+import { buildTable, createColumnTestSpec } from "../utils/buildSchema.js";
+import { SQL_INTEGER } from "../../src/types/SqlType.js";
 
-describe('Table::removePrimaryKey', () => {
+describe("Table::removePrimaryKey", () => {
   function buildTableWithPrimaryKey() {
     return buildTable()
-      .createColumn(createColumnTestSpec({
-        name: "Id",
-        type: SQL_INTEGER,
-        nullable: false,
-      }))
+      .createColumn(
+        createColumnTestSpec({
+          name: "Id",
+          type: SQL_INTEGER,
+          nullable: false,
+        }),
+      )
       .createIndex({
         name: "PK_T1",
         columns: ["Id"],
@@ -21,7 +23,7 @@ describe('Table::removePrimaryKey', () => {
       });
   }
 
-  it('removes the primary key', () => {
+  it("removes the primary key", () => {
     const table = buildTableWithPrimaryKey();
 
     const updated = table.removePrimaryKey();
@@ -29,21 +31,17 @@ describe('Table::removePrimaryKey', () => {
     expect(updated.primaryKey).toBeUndefined();
   });
 
-  it('does not mutate original table (immutability)', () => {
+  it("does not mutate original table (immutability)", () => {
     const table = buildTableWithPrimaryKey();
 
     const updated = table.removePrimaryKey();
 
-    expect(
-      table.requirePrimaryKey()
-    ).toBeDefined();
+    expect(table.requirePrimaryKey()).toBeDefined();
 
-    expect(
-      updated.primaryKey
-    ).toBeUndefined();
+    expect(updated.primaryKey).toBeUndefined();
   });
 
-  it('throws when no primary key exists', () => {
+  it("throws when no primary key exists", () => {
     const table = buildTable();
 
     expect(() => {
@@ -51,25 +49,25 @@ describe('Table::removePrimaryKey', () => {
     }).toThrow();
   });
 
-  it('preserves independent backing index', () => {
-    const table = buildTableWithPrimaryKey()
+  it("preserves independent backing index", () => {
+    const table = buildTableWithPrimaryKey();
 
     const updated = table.removePrimaryKey();
 
     expect(updated.primaryKey).toBeUndefined();
 
-    expect(
-      updated.indexes.requireByName("PK_T1")
-    ).toBeDefined();
+    expect(updated.indexes.requireByName("PK_T1")).toBeDefined();
   });
 
-  it('removes an internal backing index when removing the primary key', () => {
+  it("removes an internal backing index when removing the primary key", () => {
     const table = buildTable()
-      .createColumn(createColumnTestSpec({
-        name: "Id",
-        type: SQL_INTEGER,
-        nullable: false,
-      }))
+      .createColumn(
+        createColumnTestSpec({
+          name: "Id",
+          type: SQL_INTEGER,
+          nullable: false,
+        }),
+      )
       .createIndex({
         name: "PK_T1",
         columns: ["Id"],

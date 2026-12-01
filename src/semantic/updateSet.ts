@@ -25,7 +25,7 @@ export function bindUpdateSet(
   const table = database.tables.requireByName(stmt.table.source.name);
 
   const targetBinding = {
-    ...relationBindingFromTable(table),
+    ...relationBindingFromTable(table, database.name),
     name: stmt.table.alias ?? table.name,
   };
 
