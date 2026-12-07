@@ -1,7 +1,7 @@
 import { SQL_INTEGER } from "../../types/SqlType.js";
 import type { DiscoveryResult } from "../discovery/DiscoveryResult.js";
 import type { DiscoveryResults } from "../discovery/DiscoveryResults.js";
-import type { InferOptions } from "../import/inferOptions.js";
+import type { InferOptions } from "../instruction/inferOptions.js";
 import type { StructuredValue } from "../value/StructuredValue.js";
 import { ColumnSchema } from "./ColumnSchema.js";
 import { DatabaseSchema } from "./DatabaseSchema.js";

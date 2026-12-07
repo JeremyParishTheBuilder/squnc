@@ -2,7 +2,7 @@ import type { ExecutionContext } from "../../engine/ExecutionContext.js";
 import type { DiscoveryResults } from "../discovery/DiscoveryResults.js";
 import { DatabaseBuilder } from "../inference/DatabaseBuilder.js";
 import { SchemaBuilder } from "../inference/SchemaBuilder.js";
-import type { InferOptions } from "./inferOptions.js";
+import type { InferOptions } from "../instruction/inferOptions.js";
 
 export function inferNodeType(
   ctx: ExecutionContext,

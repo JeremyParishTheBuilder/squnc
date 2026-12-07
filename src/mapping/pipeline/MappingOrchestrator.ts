@@ -1,5 +1,6 @@
 import type { Engine } from "../../engine/Engine.js";
 import type { PublicInputBatch } from "../../input/PublicInputBatch.js";
+import type { Report } from "../instruction/Report.js";
 import {
   DEFAULT_DISCOVERY_DATABASE_NAME,
   DiscoveryDatabaseBuilder,
@@ -20,13 +21,13 @@ export type MappingImportSpec<
 export class MappingOrchestrator {
   private _discoveryResults?: DiscoveryResults;
   private _discoveryDatabaseName?: string;
-  private _importReport?: ImportReport;
+  private _importReport?: Report;
 
   get discoveryResults(): DiscoveryResults | undefined {
     return this._discoveryResults;
   }
 
-  get importReport(): ImportReport | undefined {
+  get importReport(): Report | undefined {
     return this._importReport;
   }
 

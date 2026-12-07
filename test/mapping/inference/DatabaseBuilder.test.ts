@@ -3,7 +3,7 @@ import { SchemaBuilder } from "../../../src/mapping/inference/SchemaBuilder.js";
 import { DiscoveryIdentity } from "../../../src/mapping/discovery/DiscoveryIdentity.ts";
 import { Databases } from "../../../src/relational/Databases.js";
 import { DatabaseBuilder } from "../../../src/mapping/inference/DatabaseBuilder.js";
-import type { InferOptions } from "../../../src/mapping/import/inferOptions.ts";
+import type { InferOptions } from "../../../src/mapping/instruction/inferOptions.ts";
 import { SQL_VARCHAR } from "../../../src/types/SqlType.ts";
 import type { ColumnId } from "../../../src/relational/Column.ts";
 import {
@@ -93,6 +93,9 @@ describe("Mapping::Inference::DatabaseBuilder", () => {
       expect(readCell(database, tableName, 1, "parentIdentity")).toEqual([
         "alpha",
       ]);
+
+      expect(readCell(database, tableName, 0, "arrayIndex")).toBe(0);
+      expect(readCell(database, tableName, 1, "arrayIndex")).toBe(1);
     });
 
     it("derives nested array identities from the immediate parent row", () => {
@@ -144,6 +147,9 @@ describe("Mapping::Inference::DatabaseBuilder", () => {
         0,
         1,
       ]);
+
+      expect(readCell(database, childTable, 0, "arrayIndex")).toBe(0);
+      expect(readCell(database, childTable, 1, "arrayIndex")).toBe(1);
     });
 
     it("inserts null for a property missing from a root row", () => {
@@ -188,6 +194,8 @@ describe("Mapping::Inference::DatabaseBuilder", () => {
       expect(table.columns.hasName("identity")).toBe(true);
       expect(table.columns.hasName("parentNodeType")).toBe(true);
       expect(table.columns.hasName("parentIdentity")).toBe(true);
+      expect(table.columns.hasName("arrayIndex")).toBe(true);
+      expect(table.columns.requireByName("arrayIndex").nullable).toBe(true);
     });
 
     it("does not modify the input databases when construction fails", () => {
@@ -242,6 +250,72 @@ describe("Mapping::Inference::DatabaseBuilder", () => {
       }).toThrow(/already exists/i);
 
       expect(initialDatabases.getByName(IMPORT_DATABASE_NAME)).toBeDefined();
+    });
+
+    it("adds arrayIndex to rows expanded from object arrays", () => {
+      const { database } = buildImportDatabase([
+        {
+          identity: new DiscoveryIdentity(["alpha"]),
+          value: {
+            chain_name: "Alpha",
+            images: [
+              {
+                png: "https://example.com/first.png",
+                svg: "https://example.com/first.svg",
+              },
+              {
+                png: "https://example.com/second.png",
+                svg: "https://example.com/second.svg",
+              },
+            ],
+          },
+        },
+      ]);
+
+      const tableName = "chainFile__images";
+      const table = database.tables.requireByName(tableName);
+
+      expect(table.numRows).toBe(2);
+      expect(table.columns.hasName("arrayIndex")).toBe(true);
+
+      expect(readCell(database, tableName, 0, "png")).toBe(
+        "https://example.com/first.png",
+      );
+      expect(readCell(database, tableName, 0, "arrayIndex")).toBe(0);
+
+      expect(readCell(database, tableName, 1, "png")).toBe(
+        "https://example.com/second.png",
+      );
+      expect(readCell(database, tableName, 1, "arrayIndex")).toBe(1);
+    });
+
+    it("rejects an inferred arrayIndex column that conflicts with structural metadata", () => {
+      const discoveryResults = createTestDiscoveryResults([
+        {
+          identity: new DiscoveryIdentity(["alpha"]),
+          value: {
+            images: [
+              {
+                arrayIndex: 10,
+                url: "https://example.com/image.png",
+              },
+            ],
+          },
+        },
+      ]);
+
+      const schemaBuilder = new SchemaBuilder();
+      schemaBuilder.observeDiscoveryResults(discoveryResults);
+
+      expect(() => {
+        new DatabaseBuilder(
+          IMPORT_DATABASE_NAME,
+          schemaBuilder.schema,
+          discoveryResults,
+        ).build(new Databases());
+      }).toThrow(
+        /inferred column 'arrayIndex'.*conflicts with a structural column/i,
+      );
     });
   });
 

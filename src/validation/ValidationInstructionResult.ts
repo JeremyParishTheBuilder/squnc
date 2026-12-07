@@ -1,24 +1,25 @@
-import type { ValidationRule } from "./ValidationRule.js";
+import {
+  InstructionResult,
+  type InstructionResultSpec,
+} from "../mapping/instruction/InstructionResult.js";
 import type { ValidationViolation } from "./ValidationViolation.js";
 
-export interface ValidationRuleResultSpec {
-  readonly rule: ValidationRule;
-
+export interface ValidationInstructionResultSpec extends InstructionResultSpec {
   readonly violations: readonly ValidationViolation[];
 }
 
-export class ValidationRuleResult {
-  readonly rule: ValidationRule;
-
+export class ValidationInstructionResult extends InstructionResult {
   readonly violations: readonly ValidationViolation[];
 
-  constructor(spec: ValidationRuleResultSpec) {
-    this.rule = spec.rule;
+  constructor(spec: ValidationInstructionResultSpec) {
+    super(spec);
     this.violations = Object.freeze([...spec.violations]);
   }
 
   get passed(): boolean {
-    return this.violations.length === 0;
+    return (
+      this.executed && this.error === undefined && this.violations.length === 0
+    );
   }
 
   get failed(): boolean {
@@ -27,8 +28,7 @@ export class ValidationRuleResult {
 
   toJSON() {
     return {
-      rule: this.rule.name,
-      description: this.rule.description,
+      ...super.toJSON(),
       passed: this.passed,
       violations: this.violations.map((violation) => violation.toJSON()),
     };

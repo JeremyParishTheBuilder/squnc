@@ -1,3 +1,4 @@
+import { col, or } from "../../ast/dsl.js";
 import { Dialect } from "../../dialect/Dialect.js";
 import { EngineRegistry } from "../../engine/EngineRegistry.js";
 import type { PostgresInputBatch } from "../../input/PostgresInputBatch.js";
@@ -54,12 +55,12 @@ export const chainRegistry_Mapping = () => {
   // console.log(chainDirectories!.rows.map((r) => r.values));
 
   // SHOW Chain Files
-  const chainFile = sql
-    .select("*")
-    .from("ChainFile")
-    //.where(col("chainFile__chain_name").eq("cosmoshub"))
-    .fetch();
-  console.log(chainFile!.columns);
+  // const chainFile = sql
+  //   .select("*")
+  //   .from("ChainFile")
+  //   //.where(col("chainFile__chain_name").eq("cosmoshub"))
+  //   .fetch();
+  //console.log(chainFile!.columns);
   //console.log(chainFile!.rows.map((r) => r.values));
 
   // SHOW Chains
@@ -79,6 +80,31 @@ export const chainRegistry_Mapping = () => {
   //   .fetch();
   // console.log(assets!.columns);
   // console.log(assets!.rows.map((r) => r.values));
+
+  // SHOW Asset Images (ATOM only)
+  // console.log("Asset:cosmoshub:uatom");
+  // const asset_images = sql
+  //   .select("*")
+  //   .from("asset__images")
+  //   .where(col("owner").eq("Asset:cosmoshub:uatom"))
+  //   .fetch();
+  // console.log(asset_images!.columns);
+  // console.log(asset_images!.rows.map((r) => r.values));
+
+  // SHOW Images
+  console.log("Asset:cosmoshub:uatom");
+  const images = sql
+    .select("*")
+    .from("Images")
+    .where(
+      or(
+        col("owner").eq("Asset:cosmoshub:uatom"),
+        col("owner").eq("Chain:cosmoshub"),
+      ),
+    )
+    .fetch();
+  console.log(images!.columns);
+  console.log(images!.rows.map((r) => r.values));
 
   // console.log("chains:");
   // const chainsQueryResult = sql.select("*").from("Chains").execute();

@@ -2,15 +2,17 @@ import { EngineRegistry } from "../engine/EngineRegistry.js";
 import type { PostgresInputBatch } from "../input/PostgresInputBatch.js";
 import { col, and, or } from "../ast/dsl.js";
 import { ValidationEngine } from "./ValidationEngine.js";
-import { ValidationRuleset } from "./ValidationRuleset.js";
+import { Ruleset } from "../mapping/instruction/Ruleset.js";
+import { INSTRUCTION_TYPE } from "../mapping/instruction/Instruction.js";
 
 export const exampleChainRegistry_ValidationRuleset = (
   sql: PostgresInputBatch,
 ) => {
-  return ValidationRuleset.create({
+  return Ruleset.create({
     name: "Chain Registry Test Validation",
   })
-    .withRule({
+    .withInstruction({
+      type: INSTRUCTION_TYPE.SQL,
       name: "ChainName Uniqueness",
       description: "Each chain_name must be unique",
       statements: [
@@ -21,7 +23,8 @@ export const exampleChainRegistry_ValidationRuleset = (
           .asConstraintStatement(),
       ],
     })
-    .withRule({
+    .withInstruction({
+      type: INSTRUCTION_TYPE.SQL,
       name: "ChainName Consistency",
       description: "Chain Name must be consistent throughout associated files",
       statements: [
@@ -59,7 +62,7 @@ export function runExampleValidation(
     ruleset: exampleChainRegistry_ValidationRuleset,
   });
 
-  console.log(`${report.failedRules.length} validation rules failed`);
+  console.log(`${report.failedInstructions.length} validation rules failed`);
 
   console.log(JSON.stringify(report, null, 2));
 }

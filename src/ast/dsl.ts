@@ -25,7 +25,7 @@ export function case_() {
   return new CaseBuilder();
 }
 
-export function concat(expressions: (ExpressionNode | ColumnValue)[]) {
+export function concat(...expressions: (ExpressionNode | ColumnValue)[]) {
   return new ConcatExpressionNode(expressions);
 }
 

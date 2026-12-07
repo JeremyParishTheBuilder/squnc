@@ -5,15 +5,16 @@ import type { DiscoveryResults } from "../discovery/DiscoveryResults.js";
 import type { DiscoveryIdentity } from "../discovery/DiscoveryIdentity.js";
 import type { DatabaseSchema } from "./DatabaseSchema.js";
 import type { StructuredValue } from "../value/StructuredValue.js";
-import { SQL_JSON, SQL_VARCHAR } from "../../types/SqlType.js";
+import { SQL_INTEGER, SQL_JSON, SQL_VARCHAR } from "../../types/SqlType.js";
 import type { DiscoveryResultId } from "../discovery/DiscoveryResult.js";
 import type { TableSchema } from "./TableSchema.js";
 import type { Database } from "../../relational/Database.js";
-import type { InferOptions } from "../import/inferOptions.js";
+import type { InferOptions } from "../instruction/inferOptions.js";
 
 const IDENTITY_COLUMN = "identity";
 const PARENT_NODE_TYPE_COLUMN = "parentNodeType";
 const PARENT_IDENTITY_COLUMN = "parentIdentity";
+export const ARRAY_INDEX_COLUMN = "arrayIndex";
 
 type RowValues = Map<string, ColumnInput>;
 
@@ -124,6 +125,7 @@ export class DatabaseBuilder {
         rowsByTable,
         result.resultId,
         result.parentResultId ?? null,
+        undefined,
       );
     }
 
@@ -175,6 +177,12 @@ export class DatabaseBuilder {
           name: this.columnName(PARENT_IDENTITY_COLUMN, options),
           type: SQL_JSON,
           nullable: false,
+        });
+
+        table = table.createColumn({
+          name: this.columnName(ARRAY_INDEX_COLUMN, options),
+          type: SQL_INTEGER,
+          nullable: true,
         });
       }
 
@@ -273,7 +281,11 @@ export class DatabaseBuilder {
       const reserved = [
         IDENTITY_COLUMN,
         ...(table.parentTableName !== undefined
-          ? [PARENT_NODE_TYPE_COLUMN, PARENT_IDENTITY_COLUMN]
+          ? [
+              PARENT_NODE_TYPE_COLUMN,
+              PARENT_IDENTITY_COLUMN,
+              ARRAY_INDEX_COLUMN,
+            ]
           : []),
       ];
 
@@ -310,6 +322,7 @@ export class DatabaseBuilder {
     rowsByTable: Map<string, RowValues[]>,
     resultId?: DiscoveryResultId,
     parentResultId?: DiscoveryResultId | null,
+    arrayIndex?: number,
   ): void {
     const row: RowValues = new Map();
 
@@ -328,6 +341,10 @@ export class DatabaseBuilder {
       row.set(PARENT_IDENTITY_COLUMN, [
         ...parent.identity.parts,
       ] as StructuredValue);
+    }
+
+    if (arrayIndex !== undefined) {
+      row.set(ARRAY_INDEX_COLUMN, arrayIndex);
     }
 
     const arrays: {
@@ -411,6 +428,9 @@ export class DatabaseBuilder {
             childIdentity,
             childParent,
             rowsByTable,
+            undefined,
+            undefined,
+            index,
           );
 
           return;
@@ -431,6 +451,7 @@ export class DatabaseBuilder {
             [IDENTITY_COLUMN, [...childIdentity.parts] as StructuredValue],
             [PARENT_NODE_TYPE_COLUMN, tableName],
             [PARENT_IDENTITY_COLUMN, [...identity.parts] as StructuredValue],
+            [ARRAY_INDEX_COLUMN, index],
           ]),
         );
       });

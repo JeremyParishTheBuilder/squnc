@@ -1,7 +1,7 @@
 import { DiscoveryIdentity } from "../../src/mapping/discovery/DiscoveryIdentity.ts";
 import type { DiscoveryResultId } from "../../src/mapping/discovery/DiscoveryResult.ts";
 import { DiscoveryResults } from "../../src/mapping/discovery/DiscoveryResults.ts";
-import type { InferOptions } from "../../src/mapping/import/inferOptions.ts";
+import type { InferOptions } from "../../src/mapping/instruction/inferOptions.ts";
 import { DatabaseBuilder } from "../../src/mapping/inference/DatabaseBuilder.ts";
 import { SchemaBuilder } from "../../src/mapping/inference/SchemaBuilder.ts";
 import type { StructuredValue } from "../../src/mapping/value/StructuredValue.ts";

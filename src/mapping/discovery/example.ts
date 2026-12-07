@@ -2,6 +2,7 @@ import {
   basename,
   capture,
   concat,
+  elementIndex,
   json_value,
   literal,
   payload,
@@ -26,6 +27,20 @@ import { StructuredArrayNavigator } from "./navigation/StructuredArrayNavigator.
 import { StructuredObjectNavigator } from "./navigation/StructuredObjectNavigator.js";
 
 export const exampleChainRegistry_DiscoveryDefinition = () => {
+  const defaultAssetImageNode = new DiscoveryNode({
+    navigator: new StructuredArrayNavigator(),
+    matcher: elementIndex().eq(0),
+    nodeType: "defaultAssetImage",
+    children: [],
+  });
+
+  const assetImagesArrayNode = new DiscoveryNode({
+    navigator: new StructuredObjectNavigator(),
+    matcher: propertyName().eq("images"),
+    nodeType: "assetImagesArray",
+    children: [defaultAssetImageNode],
+  });
+
   const assetNode = new DiscoveryNode({
     navigator: new StructuredArrayNavigator(),
     matcher: isNull(literal(null)),
@@ -39,7 +54,7 @@ export const exampleChainRegistry_DiscoveryDefinition = () => {
         json_value(payload(), "$.base"),
       ),
     },
-    children: [],
+    children: [assetImagesArrayNode],
   });
 
   const assetsArrayNode = new DiscoveryNode({

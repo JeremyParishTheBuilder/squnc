@@ -2,30 +2,17 @@ import { EngineRegistry } from "../../engine/EngineRegistry.js";
 import type { PostgresInputBatch } from "../../input/PostgresInputBatch.js";
 import { col, and, or } from "../../ast/dsl.js";
 import { ValidationEngine } from "../../validation/ValidationEngine.js";
-import { ValidationRuleset } from "../../validation/ValidationRuleset.js";
+import { INSTRUCTION_TYPE } from "../../mapping/instruction/Instruction.js";
+import { Ruleset } from "../../mapping/instruction/Ruleset.js";
 
 export const chainRegistry_ValidationRuleset = (sql: PostgresInputBatch) => {
   return (
-    ValidationRuleset.create({
+    Ruleset.create({
       name: "Chain Registry Validation",
     })
-      // .withRule({
-      //   name: "Setup ChainSemanticValidation table",
-      //   description: "Only some chains qualify for semantic validation",
-      //   statements: [
-      //     sql
-      //       .createTable("ChainSemanticValidation")
-      //       .as(sql
-      //         .select("*")
-      //         .from("Chains")
-      //         .where(col("skipChainSemanticValidation").eq(true))
-      //       )
-      //       .asConstraintStatement(),
-      //   ],
-      // })
-      //TODO investigate adding a setup step.
 
-      .withRule({
+      .withInstruction({
+        type: INSTRUCTION_TYPE.SQL,
         name: "ChainName Uniqueness",
         description: "Each chain_name must be unique",
         statements: [
@@ -37,7 +24,28 @@ export const chainRegistry_ValidationRuleset = (sql: PostgresInputBatch) => {
         ],
       })
 
-      .withRule({
+      .withInstruction({
+        type: INSTRUCTION_TYPE.SQL,
+        name: "Prepare Structural and Semantic Chains",
+        description:
+          "Create a new table StructuralChains for validating non-semantic Chains like examples and templates, as well as filter Chains for semantic chains only",
+        statements: [
+          // leave all chain directories as 'structural chains'
+          sql
+            .createTable("StructuralChains")
+            .as(sql.select("*").from("Chains"))
+            .asStatement(),
+
+          // then filter the original 'Chains' table to semantic Chains only
+          sql
+            .deleteFrom("Chains")
+            .where(col("chainDirectory__basename").eq("_template"))
+            .asStatement(),
+        ],
+      })
+
+      .withInstruction({
+        type: INSTRUCTION_TYPE.SQL,
         name: "ChainName Consistency",
         description:
           "Chain Name must be consistent throughout associated files",
@@ -46,20 +54,17 @@ export const chainRegistry_ValidationRuleset = (sql: PostgresInputBatch) => {
             .alterTable("Chains")
             .addConstraint("ChainDirectoryNameMatchesChainFile")
             .check(
-              or(
-                col("skipChainSemanticValidation").eq(true), // TODO, temp
-                and(
-                  or(
-                    col("chainFile__chain_name").isNull(),
-                    col("chainFile__chain_name").eq(
-                      col("chainDirectory__basename"),
-                    ),
+              and(
+                or(
+                  col("chainFile__chain_name").isNull(),
+                  col("chainFile__chain_name").eq(
+                    col("chainDirectory__basename"),
                   ),
-                  or(
-                    col("assetlistFile__chain_name").isNull(),
-                    col("assetlistFile__chain_name").eq(
-                      col("chainDirectory__basename"),
-                    ),
+                ),
+                or(
+                  col("assetlistFile__chain_name").isNull(),
+                  col("assetlistFile__chain_name").eq(
+                    col("chainDirectory__basename"),
                   ),
                 ),
               ),
@@ -68,19 +73,20 @@ export const chainRegistry_ValidationRuleset = (sql: PostgresInputBatch) => {
         ],
       })
 
-    //assets
-    // .withRule({
-    //   name: "Asset Base denom Uniqueness",
-    //   description:
-    //     "Asset base denoms must be unique within its chain's assetlist",
-    //   statements: [
-    //     sql
-    //       .alterTable("Asset")
-    //       .addConstraint("BaseDenomUnique")
-    //       .unique(["base", "Chain.ChainName"])
-    //       .asConstraintStatement(),
-    //   ],
-    // })
+      // assets (should I have a separate ruleset page for focusing on assets?)
+      .withInstruction({
+        type: INSTRUCTION_TYPE.SQL,
+        name: "Asset Base denom Uniqueness",
+        description:
+          "Asset base denoms must be unique within its chain's assetlist",
+        statements: [
+          sql
+            .alterTable("Asset")
+            .addConstraint("BaseDenomUnique")
+            .unique(["base", "chain_name"])
+            .asConstraintStatement(),
+        ],
+      })
   );
 };
 
@@ -91,7 +97,7 @@ export function runValidation(engineName?: string, databaseName?: string) {
     ruleset: chainRegistry_ValidationRuleset,
   });
 
-  console.log(`${report.failedRules.length} validation rules failed`);
+  console.log(`${report.failedInstructions.length} validation rules failed`);
 
   console.log(JSON.stringify(report, null, 2));
 }

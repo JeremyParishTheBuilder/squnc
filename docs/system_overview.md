@@ -2,7 +2,7 @@
 
 Embedded in-memory ETL and validation engine for hierarchical structured datasets such as filesystem registries, JSON documents, and similar sources.
 
-The system represents external structured data as relational data, supporting both inferred database construction and custom SQL-based imports.
+The system represents external structured data as relational data, supporting both inferred database construction and custom Import rulesets containing SQL and inference instructions.
 
 ```
 External Data
@@ -38,10 +38,12 @@ The two Mapping paths are distinct operations, not a mandatory linear sequence. 
 - Declarative hierarchical discovery across supported data sources
 - Typed discovery results with parent relationships, captures, metadata, and physical identities
 - Relational staging of discovery results for SQL-based processing
-- Automatic relational schema inference from structured payloads
-- Automatic representation of nested objects and arrays through columns and child tables
+- Automatic relational schema inference from selected discovery node types
+- Representation of nested objects as columns and arrays as child tables
 - Database construction and population from inferred schemas and discovery results
-- Ordered Import rulesets containing SQL and inference instructions, with transactional execution and structured reports.
+- Structural identity and parent-reference metadata for inferred relational rows
+- Array-element position tracking through the structural `arrayIndex` column
+- Ordered Import rulesets containing SQL and inference instructions, with transactional execution and structured reports
 - SQL expressions for computed values and data transformations
 - Immutable relational database representation
 - SQL-like DDL, DML, and query support
@@ -75,7 +77,8 @@ The two Mapping paths are distinct operations, not a mandatory linear sequence. 
 - Discovery results retain payloads, metadata, captures, physical identities, and parent relationships.
 - Schema inference observes selected discovery payloads to derive relational tables, columns, types, and nullability.
 - Database construction combines an inferred schema with discovery results to build and populate relational objects.
-- Custom Import executes ordered SQL and inference instructions against a target database. SQL instructions use the relational discovery staging source, while inference instructions materialize selected discovery node types from in-memory DiscoveryResults.
+- Custom Import executes ordered SQL and inference instructions against a target database. SQL instructions use the relational discovery staging source when querying discovery records. Inference instructions materialize selected discovery node types directly from in-memory `DiscoveryResults` and therefore require those results to be supplied to Import.
+- Inferred child tables use structural metadata to preserve parent relationships and array positions. Structural metadata is separate from columns inferred from source payloads.
 - `MappingOrchestrator` coordinates Discovery, staging database creation, inferred database construction, and custom Import. Inferred construction is explicit; `import()` does not automatically invoke it.
 - The Engine manages relational state and transactions.
 - Semantic analysis resolves schema references and compiles executable mutations and queries.

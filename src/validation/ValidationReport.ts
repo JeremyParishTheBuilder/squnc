@@ -1,19 +1,10 @@
-import type { ValidationRuleResult } from "./ValidationRuleResult.js";
+import { Report } from "../mapping/instruction/Report.js";
+import type { ValidationInstructionResult } from "./ValidationInstructionResult.js";
 import type { ValidationViolation } from "./ValidationViolation.js";
 
-export interface ValidationReportSpec {
-  readonly ruleResults: readonly ValidationRuleResult[];
-}
-
-export class ValidationReport {
-  readonly ruleResults: readonly ValidationRuleResult[];
-
-  constructor(spec: ValidationReportSpec) {
-    this.ruleResults = Object.freeze([...spec.ruleResults]);
-  }
-
+export class ValidationReport extends Report<ValidationInstructionResult> {
   get passed(): boolean {
-    return this.ruleResults.every((result) => result.passed);
+    return this.completed && this.violations.length === 0;
   }
 
   get failed(): boolean {
@@ -21,24 +12,24 @@ export class ValidationReport {
   }
 
   get violationCount(): number {
-    return this.ruleResults.reduce(
-      (count, result) => count + result.violations.length,
-      0,
-    );
+    return this.violations.length;
   }
 
   get violations(): readonly ValidationViolation[] {
-    return this.ruleResults.flatMap((result) => result.violations);
+    return this.instructionResults.flatMap((result) => result.violations);
   }
 
-  get failedRules(): readonly ValidationRuleResult[] {
-    return this.ruleResults.filter((result) => !result.passed);
+  get failedInstructions(): readonly ValidationInstructionResult[] {
+    return this.instructionResults.filter((result) => !result.passed);
   }
 
-  toJSON() {
+  override toJSON() {
     return {
+      ...super.toJSON(),
       passed: this.passed,
-      ruleResults: this.ruleResults.map((result) => result.toJSON()),
+      failed: this.failed,
+      violationCount: this.violationCount,
+      violations: this.violations.map((violation) => violation.toJSON()),
     };
   }
 }

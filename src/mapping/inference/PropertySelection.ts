@@ -1,4 +1,4 @@
-import type { InferOptions } from "../import/inferOptions.js";
+import type { InferOptions } from "../instruction/inferOptions.js";
 
 export class PropertySelection {
   private readonly includePaths?: readonly (readonly string[])[];
@@ -11,8 +11,8 @@ export class PropertySelection {
   }
 
   public isExcluded(path: readonly string[]): boolean {
-    return this.excludePaths.some(
-      (excludedPath) => isPathPrefix(excludedPath, path), // TODO
+    return this.excludePaths.some((excludedPath) =>
+      isPathPrefix(excludedPath, path),
     );
   }
 

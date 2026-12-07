@@ -164,7 +164,7 @@ function requireResolvedColumnFromRelations(
   }
 
   if (candidateColumns.length < 1) {
-    throw new Error(`No column matches given column reference`);
+    throw new Error(`No column matches given column reference: ${columnName}`);
   }
 
   if (candidateColumns.length > 1) {

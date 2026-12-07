@@ -1,53 +1,93 @@
 import type { Engine } from "../engine/Engine.js";
 import type { PublicInputBatch } from "../input/PublicInputBatch.js";
 import {
+  INSTRUCTION_TYPE,
+  type Instruction,
+} from "../mapping/instruction/Instruction.js";
+import type { Ruleset } from "../mapping/instruction/Ruleset.js";
+import {
   ConstraintViolationError,
   type ConstraintViolationParticipant,
 } from "../relational/ConstraintViolationError.js";
 import type { Database } from "../relational/Database.js";
 import { ValidationReport } from "./ValidationReport.js";
-import type { ValidationRule } from "./ValidationRule.js";
-import { ValidationRuleResult } from "./ValidationRuleResult.js";
-import type { ValidationRuleset } from "./ValidationRuleset.js";
+import { ValidationInstructionResult } from "./ValidationInstructionResult.js";
 import { ValidationViolation } from "./ValidationViolation.js";
 import type { ValidationViolationParticipant } from "./ValidationViolationParticipant.js";
+import type { InstructionStatus } from "../mapping/instruction/InstructionResult.js";
+import { toErrorMessage } from "../mapping/instruction/InstructionFailure.js";
 
 export interface ValidationEngineSpec<
   TInputBatch extends PublicInputBatch = PublicInputBatch,
 > {
   engine: Engine;
   databaseName: string;
-  ruleset: (sql: TInputBatch) => ValidationRuleset;
+  ruleset: (sql: TInputBatch) => Ruleset;
 }
 
 export class ValidationEngine {
   static validate<TInputBatch extends PublicInputBatch>(
     spec: ValidationEngineSpec<TInputBatch>,
   ): ValidationReport {
-    const results: ValidationRuleResult[] = spec
-      .ruleset(spec.engine.input() as TInputBatch)
-      .rules.map((rule) => evaluateRule(spec.engine, spec.databaseName, rule));
+    const ruleset = spec.ruleset(spec.engine.input() as TInputBatch);
+
+    preflightValidation(spec, ruleset);
+
+    const { engine, databaseName } = spec;
+
+    const database = engine.databases.requireByName(databaseName);
+    engine.setCurrentDatabase(databaseName);
+
+    // const results: ValidationInstructionResult[] = ruleset.instructions.map(
+    //   (instruction) => evaluateInstruction(engine, database, instruction),
+    // );
+    const results = evaluateInstructions(engine, database, ruleset);
 
     return new ValidationReport({
-      ruleResults: results,
+      ruleset,
+      instructionResults: results,
     });
   }
 }
 
-function evaluateRule(
+function evaluateInstructions(
   engine: Engine,
-  databaseName: string,
-  rule: ValidationRule,
-): ValidationRuleResult {
-  const violations: ValidationViolation[] = [];
-
-  const database = engine.databases.requireByName(databaseName);
-
-  engine.setCurrentDatabase(databaseName);
+  database: Database,
+  ruleset: Ruleset,
+): ValidationInstructionResult[] {
+  const results: ValidationInstructionResult[] = [];
 
   engine.beginTx();
+
   try {
-    for (const statement of rule.statements) {
+    for (const instruction of ruleset.instructions) {
+      results.push(evaluateInstruction(engine, database, instruction));
+    }
+  } finally {
+    engine.rollbackTx();
+  }
+
+  return results;
+}
+
+function evaluateInstruction(
+  engine: Engine,
+  database: Database,
+  instruction: Instruction,
+): ValidationInstructionResult {
+  const violations: ValidationViolation[] = [];
+
+  let status: InstructionStatus = "notExecuted";
+  let error: string | undefined;
+
+  try {
+    if (instruction.type !== INSTRUCTION_TYPE.SQL) {
+      throw new Error(`Infer Instructions not allowed in Validation`);
+    }
+
+    status = "executed";
+
+    for (const statement of instruction.statements) {
       try {
         engine.executeStatement(statement);
       } catch (error) {
@@ -57,8 +97,8 @@ function evaluateRule(
 
         violations.push(
           new ValidationViolation({
-            participants: error.participants.map((p) =>
-              resolveViolationParticipant(p, database),
+            participants: error.participants.map((participant) =>
+              resolveViolationParticipant(participant, database),
             ),
           }),
         );
@@ -66,12 +106,14 @@ function evaluateRule(
         break;
       }
     }
-  } finally {
-    engine.rollbackTx();
+  } catch (caught) {
+    error = toErrorMessage(caught);
   }
 
-  return new ValidationRuleResult({
-    rule,
+  return new ValidationInstructionResult({
+    instruction,
+    status,
+    error,
     violations,
   });
 }
@@ -112,4 +154,37 @@ function resolveViolationParticipant(
           )
         : undefined,
   };
+}
+
+function preflightValidation<TInputBatch extends PublicInputBatch>(
+  spec: ValidationEngineSpec<TInputBatch>,
+  ruleset: Ruleset,
+): void {
+  const { engine, databaseName } = spec;
+
+  if (!engine.databases.databases.hasByName(databaseName)) {
+    throw new Error(`Validation database "${databaseName}" does not exist.`);
+  }
+
+  for (const instruction of ruleset.instructions) {
+    if (instruction.type !== INSTRUCTION_TYPE.SQL) {
+      throw new Error(
+        `Validation instruction "${instruction.name}" must be a SQL instruction.`,
+      );
+    }
+
+    for (const statement of instruction.statements) {
+      switch (statement.kind) {
+        case "begin":
+        case "commit":
+        case "rollback":
+        case "use_database":
+        case "create_database":
+          throw new Error(
+            `Validation instruction "${instruction.name}" ` +
+              `cannot contain "${statement.kind}" statements.`,
+          );
+      }
+    }
+  }
 }

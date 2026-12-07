@@ -1,25 +1,23 @@
 import { describe, expect, it } from "vitest";
-import {
-  IMPORT_INSTRUCTION_TYPE,
-  InferImportInstruction,
-  SqlImportInstruction,
-} from "../../../src/mapping/import/ImportInstruction.ts";
-import type { InferOptions } from "../../../src/mapping/import/inferOptions.ts";
+import { INSTRUCTION_TYPE } from "../../../src/mapping/instruction/Instruction.ts";
+import type { InferOptions } from "../../../src/mapping/instruction/inferOptions.ts";
 import { createTestStatement } from "../../utils/importHelpers.ts";
+import { InferInstruction } from "../../../src/mapping/instruction/InferInstruction.ts";
+import { SqlInstruction } from "../../../src/mapping/instruction/SqlInstruction.ts";
 
 describe("ImportInstruction", () => {
-  describe("SqlImportInstruction", () => {
+  describe("SqlInstruction", () => {
     it("creates an SQL instruction with the supplied statements", () => {
       const statements = [createTestStatement(), createTestStatement()];
 
-      const instruction = new SqlImportInstruction({
+      const instruction = new SqlInstruction({
         name: "Create Tables",
         description: "Creates the business tables",
         category: "schema",
         statements,
       });
 
-      expect(instruction.type).toBe(IMPORT_INSTRUCTION_TYPE.SQL);
+      expect(instruction.type).toBe(INSTRUCTION_TYPE.SQL);
       expect(instruction.name).toBe("Create Tables");
       expect(instruction.description).toBe("Creates the business tables");
       expect(instruction.category).toBe("schema");
@@ -29,7 +27,7 @@ describe("ImportInstruction", () => {
     it("rejects an empty statements array", () => {
       expect(
         () =>
-          new SqlImportInstruction({
+          new SqlInstruction({
             name: "Empty SQL",
             statements: [],
           }),
@@ -39,7 +37,7 @@ describe("ImportInstruction", () => {
     it("requires a name", () => {
       expect(
         () =>
-          new SqlImportInstruction({
+          new SqlInstruction({
             name: "   ",
             statements: [createTestStatement()],
           }),
@@ -47,16 +45,16 @@ describe("ImportInstruction", () => {
     });
   });
 
-  describe("InferImportInstruction", () => {
+  describe("InferInstruction", () => {
     it("creates an inference instruction with the supplied node type", () => {
-      const instruction = new InferImportInstruction({
+      const instruction = new InferInstruction({
         name: "Infer Chains",
         description: "Infers chain directory data",
         category: "inference",
         nodeType: "chainDirectory",
       });
 
-      expect(instruction.type).toBe(IMPORT_INSTRUCTION_TYPE.INFER);
+      expect(instruction.type).toBe(INSTRUCTION_TYPE.INFER);
       expect(instruction.name).toBe("Infer Chains");
       expect(instruction.description).toBe("Infers chain directory data");
       expect(instruction.category).toBe("inference");
@@ -72,7 +70,7 @@ describe("ImportInstruction", () => {
         propertyDepth: 2,
       };
 
-      const instruction = new InferImportInstruction({
+      const instruction = new InferInstruction({
         name: "Infer Chains",
         nodeType: "chainDirectory",
         options,
@@ -84,7 +82,7 @@ describe("ImportInstruction", () => {
     it("rejects an empty node type", () => {
       expect(
         () =>
-          new InferImportInstruction({
+          new InferInstruction({
             name: "Invalid Inference",
             nodeType: " ",
           }),
@@ -94,7 +92,7 @@ describe("ImportInstruction", () => {
     it("rejects an empty prefixColumns option", () => {
       expect(
         () =>
-          new InferImportInstruction({
+          new InferInstruction({
             name: "Invalid Prefix",
             nodeType: "chainDirectory",
             options: {
@@ -107,7 +105,7 @@ describe("ImportInstruction", () => {
     it("rejects include and exclude selectors together", () => {
       expect(
         () =>
-          new InferImportInstruction({
+          new InferInstruction({
             name: "Conflicting Selectors",
             nodeType: "chainDirectory",
             options: {
@@ -121,7 +119,7 @@ describe("ImportInstruction", () => {
     it("requires a name", () => {
       expect(
         () =>
-          new InferImportInstruction({
+          new InferInstruction({
             name: " ",
             nodeType: "chainDirectory",
           }),
@@ -131,18 +129,18 @@ describe("ImportInstruction", () => {
 
   describe("discriminators", () => {
     it("distinguishes SQL and inference instructions", () => {
-      const sqlInstruction = new SqlImportInstruction({
+      const sqlInstruction = new SqlInstruction({
         name: "SQL",
         statements: [createTestStatement()],
       });
 
-      const inferInstruction = new InferImportInstruction({
+      const inferInstruction = new InferInstruction({
         name: "Inference",
         nodeType: "chainDirectory",
       });
 
-      expect(sqlInstruction.type).toBe(IMPORT_INSTRUCTION_TYPE.SQL);
-      expect(inferInstruction.type).toBe(IMPORT_INSTRUCTION_TYPE.INFER);
+      expect(sqlInstruction.type).toBe(INSTRUCTION_TYPE.SQL);
+      expect(inferInstruction.type).toBe(INSTRUCTION_TYPE.INFER);
       expect(sqlInstruction.type).not.toBe(inferInstruction.type);
     });
   });

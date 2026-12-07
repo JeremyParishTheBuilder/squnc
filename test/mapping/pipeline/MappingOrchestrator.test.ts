@@ -7,9 +7,9 @@ import { exampleChainRegistry_DiscoveryDefinition } from "../../../src/mapping/d
 import { exampleChainRegistry_ImportRuleset } from "../../../src/mapping/import/example.js";
 import { SQL_VARCHAR } from "../../../src/types/SqlType.ts";
 import type { InlineColumnSpec } from "../../../src/relational/Column.js";
-import { ImportRuleset } from "../../../src/mapping/import/ImportRuleset.ts";
+import { Ruleset } from "../../../src/mapping/instruction/Ruleset.ts";
 import { col } from "../../../src/ast/dsl.ts";
-import { IMPORT_INSTRUCTION_TYPE } from "../../../src/mapping/import/ImportInstruction.ts";
+import { INSTRUCTION_TYPE } from "../../../src/mapping/instruction/Instruction.ts";
 
 describe("MappingOrchestrator", () => {
   it("discovers the test registry and imports chain directory names", () => {
@@ -32,14 +32,15 @@ describe("MappingOrchestrator", () => {
       ruleset: exampleChainRegistry_ImportRuleset,
     });
 
-    // Verify that the import completed and committed.
-    expect(report.passed).toBe(true);
+    expect(report.completed).toBe(true);
     expect(report.committed).toBe(true);
     expect(report.instructionResults.map((result) => result.status)).toEqual([
-      "succeeded",
+      "executed",
+      "executed",
+      "executed",
+      "executed",
     ]);
 
-    // Verify the actual imported data.
     const sql = engine.input() as PostgresInputBatch;
 
     sql.useDatabase("test registry").execute();
@@ -89,10 +90,10 @@ describe("MappingOrchestrator", () => {
       engine,
       businessDatabaseName: "Test Registry",
       ruleset: (sql) =>
-        ImportRuleset.create({
+        Ruleset.create({
           name: "Intentional Import Failure",
         }).withInstruction({
-          type: IMPORT_INSTRUCTION_TYPE.SQL,
+          type: INSTRUCTION_TYPE.SQL,
           name: "Create Existing Table",
           statements: [
             sql
@@ -108,10 +109,10 @@ describe("MappingOrchestrator", () => {
         }),
     });
 
-    expect(report.passed).toBe(false);
+    expect(report.completed).toBe(false);
     expect(report.committed).toBe(false);
     expect(report.instructionResults).toHaveLength(1);
-    expect(report.instructionResults[0].status).toBe("failed");
+    expect(report.instructionResults[0].status).toBe("executed");
     expect(report.instructionResults[0].failedStatementIndex).toBe(0);
   });
 
@@ -144,11 +145,11 @@ describe("MappingOrchestrator", () => {
       engine,
       businessDatabaseName: "Test Registry",
       ruleset: (sql) =>
-        ImportRuleset.create({
+        Ruleset.create({
           name: "Import Rollback Test",
         })
           .withInstruction({
-            type: IMPORT_INSTRUCTION_TYPE.SQL,
+            type: INSTRUCTION_TYPE.SQL,
             name: "Create Temporary Table",
             statements: [
               sql
@@ -163,7 +164,7 @@ describe("MappingOrchestrator", () => {
             ],
           })
           .withInstruction({
-            type: IMPORT_INSTRUCTION_TYPE.SQL,
+            type: INSTRUCTION_TYPE.SQL,
             name: "Fail On Existing Table",
             statements: [
               sql
@@ -179,15 +180,13 @@ describe("MappingOrchestrator", () => {
           }),
     });
 
-    expect(report.passed).toBe(false);
+    expect(report.completed).toBe(false);
     expect(report.committed).toBe(false);
     expect(report.instructionResults.map((result) => result.status)).toEqual([
-      "succeeded",
-      "failed",
+      "executed",
+      "executed",
     ]);
 
-    // The first instruction succeeded, but its table should
-    // no longer exist after the transaction was rolled back.
     const query = engine.input() as PostgresInputBatch;
     query.useDatabase("test registry").execute();
 
@@ -242,5 +241,120 @@ describe("MappingOrchestrator", () => {
     expect(() =>
       mapping.buildBusinessDatabase(engine, "Inferred Registry"),
     ).toThrow("Discovery must run before building the business database.");
+  });
+
+  it("infers image child tables and preserves array indices", () => {
+    const engineName = "MAPPING_INFERRED_IMAGES_TEST";
+    const databaseName = "Inferred Images";
+
+    const registry = EngineRegistry.getInstance();
+    registry.newEngine(engineName, Dialect.Postgres);
+
+    const engine = registry.engine(engineName);
+    const mapping = new MappingOrchestrator();
+
+    const discoveryResults = mapping.discovery(
+      exampleChainRegistry_DiscoveryDefinition(),
+    );
+
+    const report = mapping.import<PostgresInputBatch>({
+      engine,
+      discoveryResults,
+      businessDatabaseName: databaseName,
+      ruleset: exampleChainRegistry_ImportRuleset,
+    });
+
+    expect(report.completed).toBe(true);
+    expect(report.committed).toBe(true);
+
+    const database = engine.databases.requireByName(databaseName);
+
+    // Inference should create the parent tables and their image child tables.
+    expect(database.tables.requireByName("chainFile")).toBeDefined();
+    expect(database.tables.requireByName("asset")).toBeDefined();
+
+    const chainImages = database.tables.requireByName("chainFile__images");
+    const assetImages = database.tables.requireByName("asset__images");
+
+    expect(chainImages.numRows).toBeGreaterThan(0);
+    expect(assetImages.numRows).toBeGreaterThan(0);
+
+    const sql = engine.input() as PostgresInputBatch;
+    sql.useDatabase(databaseName).execute();
+
+    const expectMultipleImageIndices = (tableName: string) => {
+      const result = sql
+        .select([col("parentIdentity"), col("arrayIndex")])
+        .from(tableName)
+        .execute();
+
+      const indicesByParent = new Map<string, number[]>();
+
+      for (const row of result!.rows) {
+        const parentIdentity = row.values[0];
+        const arrayIndex = row.values[1] as number;
+
+        const key = JSON.stringify(parentIdentity);
+        const indices = indicesByParent.get(key) ?? [];
+
+        indices.push(arrayIndex);
+        indicesByParent.set(key, indices);
+      }
+
+      // At least one parent should have multiple image entries, indexed 0 and 1.
+      const hasMultipleImages = [...indicesByParent.values()].some(
+        (indices) => indices.includes(0) && indices.includes(1),
+      );
+
+      expect(hasMultipleImages).toBe(true);
+    };
+
+    expectMultipleImageIndices("chainFile__images");
+    expectMultipleImageIndices("asset__images");
+  });
+
+  it("matches only the first asset image array element", () => {
+    const engineName = "MAPPING_DEFAULT_ASSET_IMAGE_TEST";
+    const databaseName = "Default Asset Image";
+
+    const registry = EngineRegistry.getInstance();
+    registry.newEngine(engineName, Dialect.Postgres);
+
+    const engine = registry.engine(engineName);
+    const mapping = new MappingOrchestrator();
+
+    const discoveryResults = mapping.discovery(
+      exampleChainRegistry_DiscoveryDefinition(),
+    );
+
+    const report = mapping.import<PostgresInputBatch>({
+      engine,
+      discoveryResults,
+      businessDatabaseName: databaseName,
+      ruleset: exampleChainRegistry_ImportRuleset,
+    });
+
+    expect(report.completed).toBe(true);
+    expect(report.committed).toBe(true);
+
+    const sql = engine.input() as PostgresInputBatch;
+    sql.useDatabase(databaseName).execute();
+
+    const result = sql
+      .select([col("png"), col("svg")])
+      .from("defaultAssetImage")
+      .fetch();
+
+    expect(result).toBeDefined();
+    expect(result!.rows.length).toBeGreaterThan(0);
+
+    const pngs = result!.rows.map((row) => row.values[0]);
+
+    expect(pngs).toContain(
+      "https://raw.githubusercontent.com/cosmos/chain-registry/master/akash/images/akt.png",
+    );
+    expect(pngs).not.toContain(
+      "https://raw.githubusercontent.com/cosmos/chain-registry/master/akash/images/akt2.png",
+    );
   });
 });

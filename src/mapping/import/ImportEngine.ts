@@ -2,12 +2,20 @@ import type { Engine } from "../../engine/Engine.js";
 import { ExecutionContext } from "../../engine/ExecutionContext.js";
 import type { PublicInputBatch } from "../../input/PublicInputBatch.js";
 import type { DiscoveryResults } from "../discovery/DiscoveryResults.js";
-import { IMPORT_INSTRUCTION_TYPE } from "./ImportInstruction.js";
-import { ImportInstructionFailure } from "./ImportInstructionFailure.js";
-import { ImportInstructionResult } from "./ImportInstructionResult.js";
-import { ImportReport } from "./ImportReport.js";
-import type { ImportRuleset } from "./ImportRuleset.js";
+import {
+  INSTRUCTION_TYPE,
+  type Instruction,
+} from "../instruction/Instruction.js";
 import { inferNodeType } from "./inferNodeType.js";
+import { InstructionResult } from "../instruction/InstructionResult.js";
+import {
+  InstructionFailure,
+  toErrorMessage,
+} from "../instruction/InstructionFailure.js";
+import type { Ruleset } from "../instruction/Ruleset.js";
+import { ImportReport } from "./ImportReport.js";
+import type { SqlInstruction } from "../instruction/SqlInstruction.js";
+import type { InferInstruction } from "../instruction/InferInstruction.js";
 
 export interface ImportEngineSpec<
   TInputBatch extends PublicInputBatch = PublicInputBatch,
@@ -16,219 +24,232 @@ export interface ImportEngineSpec<
   readonly discoveryResults?: DiscoveryResults;
   readonly discoveryDatabaseName: string;
   readonly businessDatabaseName: string;
-  readonly ruleset: (sql: TInputBatch) => ImportRuleset;
+  readonly ruleset: (sql: TInputBatch) => Ruleset;
 }
 
 export class ImportEngine {
-  private static validate<TInputBatch extends PublicInputBatch>(
-    spec: ImportEngineSpec<TInputBatch>,
-    importRuleset: ImportRuleset,
-  ): void {
-    const {
-      engine,
-      businessDatabaseName,
-      discoveryDatabaseName,
-      discoveryResults,
-    } = spec;
-
-    const hasInferenceInstructions = importRuleset.instructions.some(
-      (instruction) => instruction.type === IMPORT_INSTRUCTION_TYPE.INFER,
-    );
-
-    if (hasInferenceInstructions && !discoveryResults) {
-      throw new Error(
-        "DiscoveryResults are required for inference ImportInstructions.",
-      );
-    }
-
-    const hasSqlInstructions = importRuleset.instructions.some(
-      (instruction) => instruction.type === IMPORT_INSTRUCTION_TYPE.SQL,
-    );
-
-    if (!engine.databases.databases.hasByName(businessDatabaseName)) {
-      throw new Error(
-        `Business database "${businessDatabaseName}" does not exist.`,
-      );
-    }
-
-    if (
-      hasSqlInstructions &&
-      !engine.databases.databases.hasByName(discoveryDatabaseName)
-    ) {
-      throw new Error(
-        `Discovery database "${discoveryDatabaseName}" does not exist.`,
-      );
-    }
-
-    // Transaction control and database selection belong to ImportEngine.
-    for (const instruction of importRuleset.instructions) {
-      switch (instruction.type) {
-        case IMPORT_INSTRUCTION_TYPE.SQL:
-          for (const statement of instruction.statements) {
-            if (
-              statement.kind === "begin" ||
-              statement.kind === "commit" ||
-              statement.kind === "use_database" ||
-              statement.kind === "create_database"
-            ) {
-              throw new Error(
-                `Import instruction "${instruction.name}" ` +
-                  `cannot contain "${statement.kind}" statements.`,
-              );
-            }
-          }
-
-          break;
-
-        case IMPORT_INSTRUCTION_TYPE.INFER:
-          // No additional validation required here.
-          break;
-      }
-    }
-  }
-
   static import<TInputBatch extends PublicInputBatch>(
     spec: ImportEngineSpec<TInputBatch>,
   ): ImportReport {
-    const { engine } = spec;
+    const ruleset = spec.ruleset(spec.engine.input() as TInputBatch);
 
-    const importRuleset = spec.ruleset(engine.input() as TInputBatch);
+    preflightValidation(spec, ruleset);
 
-    this.validate(spec, importRuleset);
-
-    const instructionResults: ImportInstructionResult[] = [];
+    const instructionResults: InstructionResult[] = [];
 
     try {
-      engine.withTransaction(() => {
-        const ctx = new ExecutionContext(engine.getTx()!, engine.rules);
-
-        for (
-          let instructionIndex = 0;
-          instructionIndex < importRuleset.instructions.length;
-          instructionIndex++
-        ) {
-          const instruction = importRuleset.instructions[instructionIndex];
-
-          switch (instruction.type) {
-            case IMPORT_INSTRUCTION_TYPE.SQL: {
-              for (
-                let statementIndex = 0;
-                statementIndex < instruction.statements.length;
-                statementIndex++
-              ) {
-                try {
-                  engine.executeStatement(
-                    instruction.statements[statementIndex],
-                  );
-                } catch (error) {
-                  instructionResults.push(
-                    new ImportInstructionResult({
-                      instruction,
-                      status: "failed",
-                      failedStatementIndex: statementIndex,
-                      error:
-                        error instanceof Error
-                          ? `${error.name}: ${error.message}`
-                          : String(error),
-                    }),
-                  );
-
-                  for (
-                    let remainingIndex = instructionIndex + 1;
-                    remainingIndex < importRuleset.instructions.length;
-                    remainingIndex++
-                  ) {
-                    instructionResults.push(
-                      new ImportInstructionResult({
-                        instruction: importRuleset.instructions[remainingIndex],
-                        status: "notExecuted",
-                      }),
-                    );
-                  }
-
-                  throw new ImportInstructionFailure(instructionResults);
-                }
-              }
-
-              break;
-            }
-
-            case IMPORT_INSTRUCTION_TYPE.INFER: {
-              try {
-                inferNodeType(
-                  ctx,
-                  spec.discoveryResults!,
-                  spec.businessDatabaseName,
-                  instruction.nodeType,
-                  instruction.options,
-                );
-              } catch (error) {
-                instructionResults.push(
-                  new ImportInstructionResult({
-                    instruction,
-                    status: "failed",
-                    error:
-                      error instanceof Error
-                        ? `${error.name}: ${error.message}`
-                        : String(error),
-                  }),
-                );
-
-                for (
-                  let remainingIndex = instructionIndex + 1;
-                  remainingIndex < importRuleset.instructions.length;
-                  remainingIndex++
-                ) {
-                  instructionResults.push(
-                    new ImportInstructionResult({
-                      instruction: importRuleset.instructions[remainingIndex],
-                      status: "notExecuted",
-                    }),
-                  );
-                }
-
-                throw new ImportInstructionFailure(instructionResults);
-              }
-
-              break;
-            }
-          }
-
-          instructionResults.push(
-            new ImportInstructionResult({
-              instruction,
-              status: "succeeded",
-            }),
-          );
-        }
-      }, spec.businessDatabaseName);
+      executeInstructions(spec, ruleset, instructionResults);
 
       return new ImportReport({
-        ruleset: importRuleset,
+        ruleset,
         instructionResults,
         committed: true,
       });
     } catch (error) {
-      if (error instanceof ImportInstructionFailure) {
-        return new ImportReport({
-          ruleset: importRuleset,
-          instructionResults: error.instructionResults,
-          committed: false,
-        });
-      }
+      return createFailureReport(ruleset, instructionResults, error);
+    }
+  }
+}
 
-      // Transaction-level failure, including a failed commit.
-      // Add a transactionError field to ImportReport if it does not
-      // already have an appropriate place to represent this error.
-      return new ImportReport({
-        ruleset: importRuleset,
-        instructionResults,
-        committed: false,
-        transactionError:
-          error instanceof Error
-            ? `${error.name}: ${error.message}`
-            : String(error),
+function executeSqlInstruction(
+  instruction: SqlInstruction,
+  engine: Engine,
+): InstructionResult {
+  for (
+    let statementIndex = 0;
+    statementIndex < instruction.statements.length;
+    statementIndex++
+  ) {
+    try {
+      engine.executeStatement(instruction.statements[statementIndex]);
+    } catch (error) {
+      return new InstructionResult({
+        instruction,
+        status: "executed",
+        failedStatementIndex: statementIndex,
+        error: toErrorMessage(error),
       });
+    }
+  }
+
+  return new InstructionResult({
+    instruction,
+    status: "executed",
+  });
+}
+
+function executeInferInstruction<
+  TInputBatch extends PublicInputBatch = PublicInputBatch,
+>(
+  ctx: ExecutionContext,
+  spec: ImportEngineSpec<TInputBatch>,
+  instruction: InferInstruction,
+): InstructionResult {
+  try {
+    inferNodeType(
+      ctx,
+      spec.discoveryResults!,
+      spec.businessDatabaseName,
+      instruction.nodeType,
+      instruction.options,
+    );
+  } catch (error) {
+    return new InstructionResult({
+      instruction,
+      status: "executed",
+      error: toErrorMessage(error),
+    });
+  }
+
+  return new InstructionResult({
+    instruction,
+    status: "executed",
+  });
+}
+
+function executeInstruction<
+  TInputBatch extends PublicInputBatch = PublicInputBatch,
+>(
+  ctx: ExecutionContext,
+  spec: ImportEngineSpec<TInputBatch>,
+  instruction: Instruction,
+): InstructionResult {
+  switch (instruction.type) {
+    case INSTRUCTION_TYPE.SQL: {
+      return executeSqlInstruction(instruction, spec.engine);
+    }
+
+    case INSTRUCTION_TYPE.INFER: {
+      return executeInferInstruction(ctx, spec, instruction);
+    }
+
+    default:
+      throw new Error(`Invalid instruction: ${instruction}`);
+  }
+}
+
+function executeInstructions<
+  TInputBatch extends PublicInputBatch = PublicInputBatch,
+>(
+  spec: ImportEngineSpec<TInputBatch>,
+  ruleset: Ruleset,
+  instructionResults: InstructionResult[],
+): void {
+  const { engine } = spec;
+
+  engine.withTransaction(() => {
+    const ctx = new ExecutionContext(engine.getTx()!, engine.rules);
+
+    for (let index = 0; index < ruleset.instructions.length; index++) {
+      const instruction = ruleset.instructions[index];
+      const result = executeInstruction(ctx, spec, instruction);
+
+      instructionResults.push(result);
+
+      if (result.error !== undefined) {
+        for (
+          let remainingIndex = index + 1;
+          remainingIndex < ruleset.instructions.length;
+          remainingIndex++
+        ) {
+          instructionResults.push(
+            new InstructionResult({
+              instruction: ruleset.instructions[remainingIndex],
+              status: "notExecuted",
+            }),
+          );
+        }
+
+        throw new InstructionFailure();
+      }
+    }
+  }, spec.businessDatabaseName);
+}
+
+function createFailureReport(
+  ruleset: Ruleset,
+  instructionResults: InstructionResult[],
+  error: unknown,
+): ImportReport {
+  if (error instanceof InstructionFailure) {
+    return new ImportReport({
+      ruleset,
+      instructionResults,
+      committed: false,
+    });
+  }
+
+  return new ImportReport({
+    ruleset,
+    instructionResults,
+    committed: false,
+    transactionError: toErrorMessage(error),
+  });
+}
+
+function preflightValidation<TInputBatch extends PublicInputBatch>(
+  spec: ImportEngineSpec<TInputBatch>,
+  ruleset: Ruleset,
+): void {
+  const {
+    engine,
+    businessDatabaseName,
+    discoveryDatabaseName,
+    discoveryResults,
+  } = spec;
+
+  const hasInferenceInstructions = ruleset.instructions.some(
+    (instruction) => instruction.type === INSTRUCTION_TYPE.INFER,
+  );
+
+  if (hasInferenceInstructions && !discoveryResults) {
+    throw new Error(
+      "DiscoveryResults are required for inference Instructions.",
+    );
+  }
+
+  const hasSqlInstructions = ruleset.instructions.some(
+    (instruction) => instruction.type === INSTRUCTION_TYPE.SQL,
+  );
+
+  if (!engine.databases.databases.hasByName(businessDatabaseName)) {
+    throw new Error(
+      `Business database "${businessDatabaseName}" does not exist.`,
+    );
+  }
+
+  if (
+    hasSqlInstructions &&
+    !engine.databases.databases.hasByName(discoveryDatabaseName)
+  ) {
+    throw new Error(
+      `Discovery database "${discoveryDatabaseName}" does not exist.`,
+    );
+  }
+
+  // Transaction control and database selection belong to ImportEngine.
+  for (const instruction of ruleset.instructions) {
+    switch (instruction.type) {
+      case INSTRUCTION_TYPE.SQL:
+        for (const statement of instruction.statements) {
+          switch (statement.kind) {
+            case "begin":
+            case "commit":
+            case "rollback":
+            case "use_database":
+            case "create_database":
+              throw new Error(
+                `Import instruction "${instruction.name}" ` +
+                  `cannot contain "${statement.kind}" statements.`,
+              );
+          }
+        }
+
+        break;
+
+      case INSTRUCTION_TYPE.INFER:
+        // No additional validation required here.
+        break;
     }
   }
 }

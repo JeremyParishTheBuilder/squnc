@@ -48,11 +48,11 @@ The Mapping layer transforms external structured data into relational representa
 
 Its responsibilities are:
 
-- **Discovery** — locate and describe external data.
-- **Schema Inference** — infer relational tables and columns from discovered payloads.
+- **Discovery** — locate and describe external data through configurable discovery graphs.
+- **Schema Inference** — infer relational tables and columns from selected discovered payloads.
 - **Database Construction** — construct and populate relational databases from inferred schemas and discovery results.
-- **Import** — execute custom SQL-based rulesets against discovery staging data and target databases.
-- **Orchestration** — coordinate operations and retain their latest results.
+- **Import** — execute ordered SQL and inference instructions to populate or transform a target database.
+- **Orchestration** — coordinate discovery, staging database creation, inferred database construction, and custom Import.
 
 ### Discovery
 
@@ -66,9 +66,20 @@ Discovery is independent of relational schema and business validation.
 
 ### Schema Inference and Database Construction
 
-`SchemaBuilder` observes selected discovery payloads and infers relational tables, columns, SQL types, and nullability. Nested objects are flattened into columns, while arrays are represented as child tables.
+`SchemaBuilder` observes selected discovery payloads and infers relational tables, columns, SQL types, and nullability. Nested objects are flattened into columns, while arrays are represented as child tables. Object elements become rows in child tables, with their properties represented as columns. Scalar array elements are represented through a `value` column.
 
-`DatabaseBuilder` combines the inferred schema with discovery results to construct and populate a relational database. It adds structural identity and parent-reference columns where required and validates construction prerequisites.
+`DatabaseBuilder` combines the inferred schema with discovery results to construct and populate a relational database. In addition to inferred payload columns, it creates structural columns needed to represent discovery identity and parent-child relationships.
+
+Structural metadata includes:
+
+- `identity` — the physical identity associated with a relational row.
+- `parentNodeType` — the discovery node type of the parent represented by a child row.
+- `parentIdentity` — the physical identity of the parent.
+- `arrayIndex` — the position of an element when a row represents an array element.
+
+`arrayIndex` is structural metadata, not an inferred payload property. It is populated for rows derived from array elements and is nullable for rows that do not represent an array element, including rows introduced later through custom SQL transformations.
+
+Physical discovery identities and discovery result identifiers are distinct. An identity represents a physical location in the source structure; result identifiers represent relationships between records in the `DiscoveryResults` collection.
 
 `MappingOrchestrator.buildBusinessDatabase()` coordinates inference and construction for a selected discovery node type. The completed database is installed into the Engine only after construction succeeds.
 
@@ -78,13 +89,22 @@ This is an explicit operation. `MappingOrchestrator.import()` does not automatic
 
 Import provides a separate mechanism for transforming discovery data into relational rows.
 
-`ImportRuleset` contains ordered `ImportInstruction` objects. Import currently executes SQL-based instructions against a target database, using discovery results exposed through a relational staging source.
+`ImportRuleset` contains an ordered collection of `ImportInstruction` objects. Instructions can be either SQL instructions or inference instructions.
 
-The staging source exposes discovery result fields, including identifiers, node types, identities, payloads, metadata, and captures. SQL expressions can extract structured or scalar values where supported.
+- **SQL instructions** contain SQL statements that execute against the databases available to the Import execution context. They can create tables, query discovery staging data, insert rows, and perform transformations against the target business database.
+- **Inference instructions** identify a discovery node type to materialize into the target database. They use `SchemaBuilder` and `DatabaseBuilder` to infer and construct relational structures directly from in-memory `DiscoveryResults`.
 
-Import can create and populate tables or apply custom transformations to an existing database. The target database must exist before the import transaction begins; the orchestrator ensures its existence.
+SQL instructions use the relational discovery staging database when they need to query discovery records. Inference instructions require the original `DiscoveryResults`; they do not infer their source data from the staging database.
 
-Import preflight validates the ruleset and its prerequisites before execution begins. SQL and inference instructions then execute in declared order within a transaction. Successful imports commit; instruction execution failures cause rollback and are recorded in an ImportReport. Preflight failures propagate as exceptions rather than producing an execution report.
+Instructions execute in their declared order. This allows an Import ruleset to materialize selected discovery node types and then use SQL statements to transform or combine the resulting tables.
+
+The target business database must exist before Import begins. The orchestrator ensures that it exists before invoking the Import Engine.
+
+Import preflight validates the ruleset and its prerequisites before transactional execution. This includes requiring the discovery staging database when SQL instructions need it, requiring `DiscoveryResults` when inference instructions are present, and rejecting SQL statements that attempt to control transaction boundaries or database selection.
+
+All instructions execute within the Import transaction. Successful execution commits the transaction. An instruction execution failure causes rollback, preventing earlier successful instructions from leaving partial changes in the target database. Preflight errors propagate before transactional execution; instruction execution failures are represented in an `ImportReport`.
+
+Import does not perform physical discovery or business validation.
 
 ### Mapping Orchestration
 
@@ -207,6 +227,8 @@ Validation rules reuse constraint statements and the existing SQL and semantic i
 - Custom Import is separate from inferred database construction.
 - Query-plan metadata describes query output independently of physical source tables.
 - Database construction and transactional Import are separate operations.
+- Inference instructions materialize selected discovery node types directly from `DiscoveryResults`.
+- Structural columns describe relational identity and hierarchy independently of inferred payload properties.
 
 ## Architectural Boundary
 

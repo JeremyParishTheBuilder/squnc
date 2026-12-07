@@ -775,7 +775,7 @@ describe("SemanticAnalyzer::bindSelect", () => {
 
       const semantic = createSemantic(database);
 
-      const builder = new SelectBuilder([42]);
+      const builder = new SelectBuilder([val(42)]);
 
       builder.from("Users");
 
@@ -816,7 +816,7 @@ describe("SemanticAnalyzer::bindSelect", () => {
 
       const semantic = createSemantic(database);
 
-      const builder = new SelectBuilder([42]);
+      const builder = new SelectBuilder([val(42)]);
 
       builder.from("Users");
 
@@ -857,7 +857,7 @@ describe("SemanticAnalyzer::bindSelect", () => {
 
       const semantic = createSemantic(database);
 
-      const builder = new SelectBuilder([1, 2, 3]);
+      const builder = new SelectBuilder([val(1), val(2), val(3)]);
 
       builder.from("Users");
 
@@ -1058,7 +1058,7 @@ describe("SemanticAnalyzer::bindSelect", () => {
 
       inner.from("Users");
 
-      const outer = new SelectBuilder(["*"]);
+      const outer = new SelectBuilder("*");
 
       outer.from(inner.createStatement());
       outer.as("d");

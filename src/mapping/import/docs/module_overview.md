@@ -74,7 +74,7 @@ SQL instructions provide explicit control over relational transformations, while
 
 Instructions execute in their defined order. They are not independent transactions: all instructions execute within the transaction managed by `ImportEngine`.
 
-If an instruction fails during execution, the engine rolls back the import transaction. The failing instruction is reported as failed, and subsequent instructions are marked as not executed.
+If an instruction fails during execution, the engine records the execution error in that instruction's result, rolls back the import transaction, and marks subsequent instructions as not executed. The instruction result does not use a separate `failed` status; failure is represented by the presence of an `error`.
 
 ## SQL DSL and Dialect Support
 
@@ -107,6 +107,14 @@ SQL instructions can filter by `nodeType`, select and transform structured value
 Structured values are accessed through shared SQL expressions such as `JSON_VALUE` and `JSON_QUERY`, rather than through an Import-specific JSON transformation language.
 
 Discovery result identity, physical Discovery identity, and relational row identity are distinct concepts. SQL instructions determine how discovery data contributes to the target relational structures.
+
+Inferred relational child tables can also contain structural columns that describe their relationship to parent records and their position in the source structure:
+
+- `parentNodeType` identifies the discovery node type of the parent.
+- `parentIdentity` identifies the physical identity of the parent.
+- `arrayIndex` records the position of a row derived from an array element.
+
+These columns are structural metadata rather than inferred payload properties. `arrayIndex` is nullable because rows introduced through SQL transformations, such as synthetic image rows, do not necessarily represent source array elements.
 
 The staging interface does not imply that general-purpose ancestor or descendant navigation is available unless the relevant query expressions and execution paths implement it.
 
@@ -154,13 +162,14 @@ An `ImportReport` summarizes the outcome of an import attempt. It exposes overal
 
 Instruction results record the instruction and its execution status. Depending on the outcome, they can include an error and the index of the failing statement.
 
-The principal instruction statuses are:
+Instruction results expose an `executed` flag indicating whether the engine attempted the instruction:
 
-- `succeeded`: the instruction completed successfully.
-- `failed`: execution of the instruction failed.
-- `notExecuted`: the instruction was not run because an earlier instruction failed.
+- `executed`: the engine attempted the instruction, whether it completed successfully or encountered an execution error.
+- `notExecuted`: the instruction was not attempted, typically because an earlier instruction failed.
 
-On an instruction failure, the transaction is rolled back and remaining instructions are marked as not executed. The report distinguishes successful completion from a failed import, even if earlier instructions had executed before the rollback.
+An execution error is recorded in the instruction result's optional `error` field. A constraint violation in Validation is a separate concept and should not be confused with an Import instruction execution error.
+
+On an Import instruction failure, the transaction is rolled back and subsequent instructions are marked as not executed. The report distinguishes instruction execution from successful transaction completion: an instruction may have been executed even though the overall import was rolled back.
 
 Preflight errors that throw before transactional execution are not represented by these instruction statuses.
 

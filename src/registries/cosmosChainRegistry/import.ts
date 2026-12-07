@@ -1,20 +1,19 @@
-import { col, json_value, table } from "../../ast/dsl.js";
+import { col, concat, json_value, or, table, val } from "../../ast/dsl.js";
 import { EngineRegistry } from "../../engine/EngineRegistry.js";
 import type { PostgresInputBatch } from "../../input/PostgresInputBatch.js";
-import type { InlineColumnSpec } from "../../relational/Column.js";
 import { SQL_BOOLEAN, SQL_VARCHAR } from "../../types/SqlType.js";
 import { ImportEngine } from "../../mapping/import/ImportEngine.js";
-import { ImportRuleset } from "../../mapping/import/ImportRuleset.js";
-import { IMPORT_INSTRUCTION_TYPE } from "../../mapping/import/ImportInstruction.js";
+import { Ruleset } from "../../mapping/instruction/Ruleset.js";
+import { INSTRUCTION_TYPE } from "../../mapping/instruction/Instruction.js";
 import type { DiscoveryResults } from "../../mapping/discovery/DiscoveryResults.js";
 
 export const chainRegistry_ImportRuleset = (sql: PostgresInputBatch) => {
-  return ImportRuleset.create({
+  return Ruleset.create({
     name: "Chain Registry Import",
   })
 
     .withInstruction({
-      type: IMPORT_INSTRUCTION_TYPE.INFER,
+      type: INSTRUCTION_TYPE.INFER,
       name: "Chain Directory Table",
       description: "A table of chain directories.",
       nodeType: "chainDirectory",
@@ -24,7 +23,7 @@ export const chainRegistry_ImportRuleset = (sql: PostgresInputBatch) => {
     })
 
     .withInstruction({
-      type: IMPORT_INSTRUCTION_TYPE.INFER,
+      type: INSTRUCTION_TYPE.INFER,
       name: "Chain File Table",
       description: "A table of chain json files.",
       nodeType: "chainFile",
@@ -34,7 +33,7 @@ export const chainRegistry_ImportRuleset = (sql: PostgresInputBatch) => {
     })
 
     .withInstruction({
-      type: IMPORT_INSTRUCTION_TYPE.INFER,
+      type: INSTRUCTION_TYPE.INFER,
       name: "Assetlist File Table",
       description: "A table of assetlist json files.",
       nodeType: "assetlistFile",
@@ -45,7 +44,7 @@ export const chainRegistry_ImportRuleset = (sql: PostgresInputBatch) => {
     })
 
     .withInstruction({
-      type: IMPORT_INSTRUCTION_TYPE.SQL,
+      type: INSTRUCTION_TYPE.SQL,
       name: "Chain Directory Name",
       description: "Add Directory Name (basename) to ChainDirectory.",
       statements: [
@@ -73,7 +72,7 @@ export const chainRegistry_ImportRuleset = (sql: PostgresInputBatch) => {
     })
 
     .withInstruction({
-      type: IMPORT_INSTRUCTION_TYPE.SQL,
+      type: INSTRUCTION_TYPE.SQL,
       name: "Create Chains Table",
       description:
         "A table of Chains: each chain directory, with the associated files' data where available.",
@@ -102,38 +101,14 @@ export const chainRegistry_ImportRuleset = (sql: PostgresInputBatch) => {
     })
 
     .withInstruction({
-      type: IMPORT_INSTRUCTION_TYPE.SQL,
-      name: "Skip Chain Semantic Validation Indicator",
-      description:
-        "Indicate to skip chain semantic validation on dummy tables.",
-      statements: [
-        sql
-          .alterTable("Chains")
-          .addColumn({
-            name: "skipChainSemanticValidation",
-            type: SQL_BOOLEAN,
-            nullable: true,
-            defaultValue: false,
-          } as InlineColumnSpec)
-          .asStatement(),
-
-        sql
-          .update("Chains")
-          .set({ skipChainSemanticValidation: true })
-          .where(col("chainDirectory__basename").eq("_template"))
-          .asStatement(),
-      ],
-    })
-
-    .withInstruction({
-      type: IMPORT_INSTRUCTION_TYPE.INFER,
+      type: INSTRUCTION_TYPE.INFER,
       name: "Assets table",
       description: "Use inference to create the Assets table",
       nodeType: "asset",
     })
 
     .withInstruction({
-      type: IMPORT_INSTRUCTION_TYPE.SQL,
+      type: INSTRUCTION_TYPE.SQL,
       name: "Add chain name to assets",
       description:
         "Assets will need to be able to reference their chain name for multiple validation rules",
@@ -156,6 +131,286 @@ export const chainRegistry_ImportRuleset = (sql: PostgresInputBatch) => {
           .join(table("assetlistFile").as("af"))
           .on(col("af.assetlistFile__resultId").eq(col("daa.parentResultId")))
           .where(col("daa.resultId").eq(col("A.parentResultId")))
+          .asStatement(),
+      ],
+    })
+
+    .withInstruction({
+      type: INSTRUCTION_TYPE.SQL,
+      name: "Add owner to asset images",
+      description: "Asset images should have an owner column",
+      statements: [
+        sql
+          .alterTable("asset__images")
+          .addColumn({
+            name: "owner",
+            type: SQL_VARCHAR,
+            nullable: true,
+          })
+          .asStatement(),
+
+        sql
+          .update(table("asset__images").as("ai"))
+          .set({
+            owner: concat(
+              val("Asset:"),
+              col("A.chain_name"),
+              val(":"),
+              col("A.base"),
+            ),
+          })
+          .from(table("asset").as("A"))
+          .where(col("A.identity").eq(col("ai.parentIdentity")))
+          .asStatement(),
+      ],
+    })
+
+    .withInstruction({
+      type: INSTRUCTION_TYPE.SQL,
+      name: "Add logo URIs to asset images",
+      description:
+        "The images specifed as logo_URIs should be identified as the logo",
+      statements: [
+        sql
+          .alterTable("asset__images")
+          .addColumn({
+            name: "logo",
+            type: SQL_BOOLEAN,
+            nullable: true,
+          })
+          .asStatement(),
+
+        sql
+          .update("asset__images")
+          .set({
+            logo: false,
+          })
+          .asStatement(),
+
+        sql
+          .alterTable("asset__images")
+          .alterColumn("identity")
+          .dropNotNull()
+          .asStatement(),
+
+        sql
+          .insertInto(table("asset__images"), [
+            "parentIdentity",
+            "parentNodeType",
+            "png",
+            "svg",
+            "owner",
+            "logo",
+          ])
+          .select(
+            sql
+              .select([
+                col("A.identity"),
+                val("asset"),
+                col("A.logo_URIs__png"),
+                col("A.logo_URIs__svg"),
+                concat(
+                  val("Asset:"),
+                  col("A.chain_name"),
+                  val(":"),
+                  col("A.base"),
+                ),
+                val(true),
+              ])
+              .from(table("asset").as("A"))
+              .where(
+                or(
+                  col("A.logo_URIs__png").isNotNull(),
+                  col("A.logo_URIs__svg").isNotNull(),
+                ),
+              ),
+          )
+          .asStatement(),
+      ],
+    })
+
+    .withInstruction({
+      type: INSTRUCTION_TYPE.SQL,
+      name: "Specify default asset image",
+      description: "Asset images should have an owner column",
+      statements: [
+        sql
+          .alterTable("asset__images")
+          .addColumn({
+            name: "isDefault",
+            type: SQL_BOOLEAN,
+            nullable: true,
+          })
+          .asStatement(),
+
+        sql
+          .update("asset__images")
+          .set({
+            isDefault: false,
+          })
+          .asStatement(),
+
+        sql
+          .update(table("asset__images"))
+          .set({
+            isDefault: true,
+          })
+          .where(col("arrayIndex").eq(0))
+          .asStatement(),
+      ],
+    })
+
+    .withInstruction({
+      type: INSTRUCTION_TYPE.SQL,
+      name: "Add owner to chain images",
+      description: "Chain images should have an owner column",
+      statements: [
+        sql
+          .alterTable("chainFile__images")
+          .addColumn({
+            name: "owner",
+            type: SQL_VARCHAR,
+            nullable: true,
+          })
+          .asStatement(),
+
+        sql
+          .update(table("chainFile__images").as("cfi"))
+          .set({
+            owner: concat(val("Chain:"), col("cf.chainFile__chain_name")),
+          })
+          .from(table("chainFile").as("cf"))
+          .where(
+            col("cf.chainFile__identity").eq(
+              col("cfi.chainFile__parentIdentity"),
+            ),
+          )
+          .asStatement(),
+      ],
+    })
+
+    .withInstruction({
+      type: INSTRUCTION_TYPE.SQL,
+      name: "Add logo URIs to chain images",
+      description:
+        "The images specifed as logo_URIs should be identified as the logo",
+      statements: [
+        sql
+          .alterTable("chainFile__images")
+          .addColumn({
+            name: "logo",
+            type: SQL_BOOLEAN,
+            nullable: true,
+          })
+          .asStatement(),
+
+        sql
+          .update("chainFile__images")
+          .set({
+            logo: false,
+          })
+          .asStatement(),
+
+        sql
+          .alterTable("chainFile__images")
+          .alterColumn("chainFile__identity")
+          .dropNotNull()
+          .asStatement(),
+
+        sql
+          .insertInto(table("chainFile__images"), [
+            "chainFile__parentIdentity",
+            "chainFile__parentNodeType",
+            "chainFile__png",
+            "chainFile__svg",
+            "owner",
+            "logo",
+          ])
+          .select(
+            sql
+              .select([
+                col("cf.chainFile__identity"),
+                val("chainFile"),
+                col("cf.chainFile__logo_URIs__png"),
+                col("cf.chainFile__logo_URIs__svg"),
+                concat(val("Chain:"), col("cf.chainFile__chain_name")),
+                val(true),
+              ])
+              .from(table("chainFile").as("cf"))
+              .where(
+                or(
+                  col("cf.chainFile__logo_URIs__png").isNotNull(),
+                  col("cf.chainFile__logo_URIs__svg").isNotNull(),
+                ),
+              ),
+          )
+          .asStatement(),
+      ],
+    })
+
+    .withInstruction({
+      type: INSTRUCTION_TYPE.SQL,
+      name: "Specify default chain image",
+      description: "Chain images should have an owner column",
+      statements: [
+        sql
+          .alterTable("chainFile__images")
+          .addColumn({
+            name: "isDefault",
+            type: SQL_BOOLEAN,
+            nullable: true,
+          })
+          .asStatement(),
+
+        sql
+          .update("chainFile__images")
+          .set({
+            isDefault: false,
+          })
+          .asStatement(),
+
+        sql
+          .update(table("chainFile__images"))
+          .set({
+            isDefault: true,
+          })
+          .where(col("chainFile__arrayIndex").eq(0))
+          .asStatement(),
+      ],
+    })
+
+    .withInstruction({
+      type: INSTRUCTION_TYPE.SQL,
+      name: "Images table",
+      description:
+        "Create a combined images table from chain images and asset images",
+      statements: [
+        sql
+          .createTable("Images")
+          .as(
+            sql
+              .select([
+                col("owner"),
+                col("png"),
+                col("svg"),
+                col("logo"),
+                col("isDefault"),
+                col("arrayIndex"),
+              ])
+              .from(table("asset__images"))
+              .unionAll(
+                sql
+                  .select([
+                    col("owner"),
+                    col("chainFile__png"),
+                    col("chainFile__svg"),
+                    col("logo"),
+                    col("isDefault"),
+                    col("chainFile__arrayIndex"),
+                  ])
+                  .from(table("chainFile__images")),
+              ),
+          )
           .asStatement(),
       ],
     });

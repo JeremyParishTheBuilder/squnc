@@ -61,7 +61,7 @@ export function elementIndex() {
   return new ScalarExpressionBuilder(
     new DiscoveryContextExpression(new ElementIndexExpression(), (context) => {
       if (!isStructuredElement(context.current)) {
-        throw new Error("Expected a structured property.");
+        throw new Error("Expected a structured element.");
       }
       return context.current;
     }),

@@ -1,25 +1,33 @@
-import type { ImportInstruction } from "./ImportInstruction.js";
+import type { Instruction } from "./Instruction.js";
 
-export type ImportInstructionStatus = "succeeded" | "failed" | "notExecuted";
+export type InstructionStatus = "executed" | "notExecuted";
 
-export interface ImportInstructionResultSpec {
-  readonly instruction: ImportInstruction;
-  readonly status: ImportInstructionStatus;
+export interface InstructionResultSpec {
+  readonly instruction: Instruction;
+  readonly status: InstructionStatus;
   readonly error?: string;
   readonly failedStatementIndex?: number;
 }
 
-export class ImportInstructionResult {
-  readonly instruction: ImportInstruction;
-  readonly status: ImportInstructionStatus;
+export class InstructionResult {
+  readonly instruction: Instruction;
+  readonly status: InstructionStatus;
   readonly error?: string;
   readonly failedStatementIndex?: number;
 
-  constructor(spec: ImportInstructionResultSpec) {
+  constructor(spec: InstructionResultSpec) {
     this.instruction = spec.instruction;
     this.status = spec.status;
     this.error = spec.error;
     this.failedStatementIndex = spec.failedStatementIndex;
+  }
+
+  get executed(): boolean {
+    return this.status === "executed";
+  }
+
+  get notExecuted(): boolean {
+    return this.status === "notExecuted";
   }
 
   toJSON() {

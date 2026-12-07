@@ -1,20 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { ValidationReport } from "../../src/validation/ValidationReport.js";
-import { ValidationRule } from "../../src/validation/ValidationRule.js";
-import { ValidationRuleResult } from "../../src/validation/ValidationRuleResult.js";
 import { ValidationViolation } from "../../src/validation/ValidationViolation.js";
-import { createTestConstraintStatement } from "./helpers.js";
+import { ValidationInstructionResult } from "../../src/validation/ValidationInstructionResult.js";
+import { createTestInstruction } from "./helpers.js";
+import { Ruleset } from "../../src/mapping/instruction/Ruleset.js";
 
-function createTestRule(name: string): ValidationRule {
-  return new ValidationRule({
-    name,
-    statements: [createTestConstraintStatement()],
-  });
-}
-
-function createPassingResult(name = "Test Rule"): ValidationRuleResult {
-  return new ValidationRuleResult({
-    rule: createTestRule(name),
+function createPassingResult(name = "Test Rule"): ValidationInstructionResult {
+  return new ValidationInstructionResult({
+    instruction: createTestInstruction(name),
+    status: "executed",
     violations: [],
   });
 }
@@ -28,44 +22,54 @@ function createViolation(): ValidationViolation {
 function createFailingResult(
   name = "Test Rule",
   violationCount = 1,
-): ValidationRuleResult {
-  return new ValidationRuleResult({
-    rule: createTestRule(name),
+): ValidationInstructionResult {
+  return new ValidationInstructionResult({
+    instruction: createTestInstruction(name),
+    status: "executed",
     violations: Array.from({ length: violationCount }, () => createViolation()),
   });
 }
 
+function createTestRuleset(): Ruleset {
+  return Ruleset.create({
+    name: "Test Ruleset",
+  });
+}
+
 describe("ValidationReport", () => {
-  it("passes when all rules pass", () => {
+  it("passes when all instructions pass", () => {
     const first = createPassingResult("First Rule");
     const second = createPassingResult("Second Rule");
 
     const report = new ValidationReport({
-      ruleResults: [first, second],
+      ruleset: createTestRuleset(),
+      instructionResults: [first, second],
     });
 
     expect(report.passed).toBe(true);
     expect(report.failed).toBe(false);
   });
 
-  it("fails when any rule fails", () => {
+  it("fails when any instruction fails", () => {
     const passing = createPassingResult("Passing Rule");
     const failing = createFailingResult("Failing Rule");
 
     const report = new ValidationReport({
-      ruleResults: [passing, failing],
+      ruleset: createTestRuleset(),
+      instructionResults: [passing, failing],
     });
 
     expect(report.passed).toBe(false);
     expect(report.failed).toBe(true);
   });
 
-  it("counts violations across rules", () => {
+  it("counts violations across instructions", () => {
     const first = createFailingResult("First Rule", 2);
     const second = createFailingResult("Second Rule", 3);
 
     const report = new ValidationReport({
-      ruleResults: [first, second],
+      ruleset: createTestRuleset(),
+      instructionResults: [first, second],
     });
 
     expect(report.violationCount).toBe(5);
@@ -76,18 +80,21 @@ describe("ValidationReport", () => {
     const secondViolation = createViolation();
     const thirdViolation = createViolation();
 
-    const firstResult = new ValidationRuleResult({
-      rule: createTestRule("First Rule"),
+    const firstResult = new ValidationInstructionResult({
+      instruction: createTestInstruction("First Rule"),
       violations: [firstViolation, secondViolation],
+      status: "executed",
     });
 
-    const secondResult = new ValidationRuleResult({
-      rule: createTestRule("Second Rule"),
+    const secondResult = new ValidationInstructionResult({
+      instruction: createTestInstruction("Second Rule"),
       violations: [thirdViolation],
+      status: "executed",
     });
 
     const report = new ValidationReport({
-      ruleResults: [firstResult, secondResult],
+      ruleset: createTestRuleset(),
+      instructionResults: [firstResult, secondResult],
     });
 
     expect(report.violations).toEqual([
@@ -97,27 +104,29 @@ describe("ValidationReport", () => {
     ]);
   });
 
-  it("returns only failed rules", () => {
+  it("returns only failed instructions", () => {
     const passing = createPassingResult("Passing Rule");
     const failing = createFailingResult("Failing Rule");
 
     const report = new ValidationReport({
-      ruleResults: [passing, failing],
+      ruleset: createTestRuleset(),
+      instructionResults: [passing, failing],
     });
 
-    expect(report.failedRules).toEqual([failing]);
+    expect(report.failedInstructions).toEqual([failing]);
   });
 
-  it("preserves rule result order", () => {
+  it("preserves instruction result order", () => {
     const first = createPassingResult("First Rule");
     const second = createFailingResult("Second Rule");
     const third = createPassingResult("Third Rule");
 
     const report = new ValidationReport({
-      ruleResults: [first, second, third],
+      ruleset: createTestRuleset(),
+      instructionResults: [first, second, third],
     });
 
-    expect(report.ruleResults).toEqual([first, second, third]);
+    expect(report.instructionResults).toEqual([first, second, third]);
   });
 
   it("serializes to JSON", () => {
@@ -125,22 +134,32 @@ describe("ValidationReport", () => {
     const failing = createFailingResult("Failing Rule");
 
     const report = new ValidationReport({
-      ruleResults: [passing, failing],
+      ruleset: createTestRuleset(),
+      instructionResults: [passing, failing],
     });
 
     expect(report.toJSON()).toEqual({
+      completed: true,
+      description: undefined,
+      failed: true,
       passed: false,
-      ruleResults: [
+      instructionResults: [
         {
-          rule: "Passing Rule",
+          instruction: "Passing Rule",
           description: undefined,
+          status: "executed",
           passed: true,
+          error: undefined,
+          failedStatementIndex: undefined,
           violations: [],
         },
         {
-          rule: "Failing Rule",
+          instruction: "Failing Rule",
           description: undefined,
+          status: "executed",
           passed: false,
+          error: undefined,
+          failedStatementIndex: undefined,
           violations: [
             {
               participants: [],
@@ -148,11 +167,19 @@ describe("ValidationReport", () => {
           ],
         },
       ],
+      ruleset: "Test Ruleset",
+      transactionError: undefined,
+      violationCount: 1,
+      violations: [
+        {
+          participants: [],
+        },
+      ],
     });
   });
 });
 
-describe("ValidationRuleResult", () => {
+describe("ValidationInstructionResult", () => {
   it("passes when there are no violations", () => {
     const result = createPassingResult();
 
@@ -171,9 +198,12 @@ describe("ValidationRuleResult", () => {
     const result = createFailingResult("Test Rule");
 
     expect(result.toJSON()).toEqual({
-      rule: "Test Rule",
+      instruction: "Test Rule",
+      error: undefined,
+      failedStatementIndex: undefined,
       description: undefined,
       passed: false,
+      status: "executed",
       violations: [
         {
           participants: [],

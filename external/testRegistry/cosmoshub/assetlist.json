@@ -78,6 +78,10 @@
           "theme": {
             "circle": true
           }
+        },
+        {
+          "svg": "https://raw.githubusercontent.com/cosmos/chain-registry/master/kava/images/usdt.svg",
+          "png": "https://raw.githubusercontent.com/cosmos/chain-registry/master/kava/images/usdt.png"
         }
       ],
       "logo_URIs": {

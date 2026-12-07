@@ -1,125 +1,130 @@
 import { describe, expect, it } from "vitest";
-import { ValidationRuleset } from "../../src/validation/ValidationRuleset.ts";
-import { createTestConstraintStatement, createTestRule } from "./helpers.ts";
+import {
+  createTestConstraintStatement,
+  createTestInstruction,
+} from "./helpers.ts";
+import { Ruleset } from "../../src/mapping/instruction/Ruleset.ts";
+import { INSTRUCTION_TYPE } from "../../src/mapping/instruction/Instruction.ts";
 
-describe("ValidationRuleset::create", () => {
+describe("Ruleset::create", () => {
   it("creates an empty ruleset", () => {
-    const ruleset = ValidationRuleset.create({
+    const ruleset = Ruleset.create({
       name: "Test Rules",
     });
 
     expect(ruleset.name).toBe("Test Rules");
     expect(ruleset.description).toBeUndefined();
-    expect(ruleset.rules).toEqual([]);
+    expect(ruleset.instructions).toEqual([]);
   });
 });
 
-describe("ValidationRuleset::withRule", () => {
+describe("Ruleset::withRule", () => {
   it("adds a ValidationRule", () => {
-    const ruleset = ValidationRuleset.create({
+    const ruleset = Ruleset.create({
       name: "Test Rules",
     });
 
-    const rule = createTestRule();
+    const rule = createTestInstruction();
 
-    const updated = ruleset.withRule(rule);
+    const updated = ruleset.withInstruction(rule);
 
-    expect(updated.rules).toHaveLength(1);
-    expect(updated.rules[0]).toBe(rule);
+    expect(updated.instructions).toHaveLength(1);
+    expect(updated.instructions[0]).toBe(rule);
   });
 
   it("accepts a ValidationRuleSpec", () => {
-    const ruleset = ValidationRuleset.create({
+    const ruleset = Ruleset.create({
       name: "Test Rules",
     });
 
-    const updated = ruleset.withRule({
+    const updated = ruleset.withInstruction({
+      type: INSTRUCTION_TYPE.SQL,
       name: "Test Rule",
       description: "A test rule",
       statements: [createTestConstraintStatement()],
     });
 
-    expect(updated.rules).toHaveLength(1);
-    expect(updated.rules[0].name).toBe("Test Rule");
-    expect(updated.rules[0].description).toBe("A test rule");
+    expect(updated.instructions).toHaveLength(1);
+    expect(updated.instructions[0].name).toBe("Test Rule");
+    expect(updated.instructions[0].description).toBe("A test rule");
   });
 
   it("does not mutate the original ruleset", () => {
-    const ruleset = ValidationRuleset.create({
+    const ruleset = Ruleset.create({
       name: "Test Rules",
     });
 
-    const rule = createTestRule();
+    const rule = createTestInstruction();
 
-    const updated = ruleset.withRule(rule);
+    const updated = ruleset.withInstruction(rule);
 
-    expect(ruleset.rules).toHaveLength(0);
-    expect(updated.rules).toHaveLength(1);
+    expect(ruleset.instructions).toHaveLength(0);
+    expect(updated.instructions).toHaveLength(1);
   });
 
   it("preserves existing rules", () => {
-    const firstRule = createTestRule();
+    const firstRule = createTestInstruction();
 
-    const secondRule = createTestRule();
+    const secondRule = createTestInstruction();
 
-    const ruleset = ValidationRuleset.create({ name: "Test Rules" }).withRule(
+    const ruleset = Ruleset.create({ name: "Test Rules" }).withInstruction(
       firstRule,
     );
 
-    const updated = ruleset.withRule(secondRule);
+    const updated = ruleset.withInstruction(secondRule);
 
-    expect(updated.rules).toEqual([firstRule, secondRule]);
+    expect(updated.instructions).toEqual([firstRule, secondRule]);
   });
 });
 
-describe("ValidationRuleset::getRule", () => {
+describe("Ruleset::getRule", () => {
   it("returns a rule by name", () => {
-    const rule = createTestRule();
+    const rule = createTestInstruction();
 
-    const ruleset = ValidationRuleset.create({ name: "Test Rules" }).withRule(
+    const ruleset = Ruleset.create({ name: "Test Rules" }).withInstruction(
       rule,
     );
 
-    expect(ruleset.getRule("Test Rule")).toBe(rule);
+    expect(ruleset.getInstruction("Test Rule")).toBe(rule);
   });
 
   it("returns undefined for an unknown rule", () => {
-    const ruleset = ValidationRuleset.create({
+    const ruleset = Ruleset.create({
       name: "Test Rules",
     });
 
-    expect(ruleset.getRule("Missing Rule")).toBeUndefined();
+    expect(ruleset.getInstruction("Missing Rule")).toBeUndefined();
   });
 });
 
-describe("ValidationRuleset::requireRule", () => {
+describe("Ruleset::requireRule", () => {
   it("returns a rule by name", () => {
-    const rule = createTestRule();
+    const rule = createTestInstruction();
 
-    const ruleset = ValidationRuleset.create({ name: "Test Rules" }).withRule(
+    const ruleset = Ruleset.create({ name: "Test Rules" }).withInstruction(
       rule,
     );
 
-    expect(ruleset.requireRule("Test Rule")).toBe(rule);
+    expect(ruleset.requireInstruction("Test Rule")).toBe(rule);
   });
 
   it("throws for an unknown rule", () => {
-    const ruleset = ValidationRuleset.create({
+    const ruleset = Ruleset.create({
       name: "Test Rules",
     });
 
-    expect(() => ruleset.requireRule("Missing Rule")).toThrow(
-      'Validation rule "Missing Rule" does not exist.',
+    expect(() => ruleset.requireInstruction("Missing Rule")).toThrow(
+      'Instruction "Missing Rule" does not exist.',
     );
   });
 });
 
-describe("ValidationRuleset validation", () => {
+describe("Ruleset validation", () => {
   it("rejects a blank name", () => {
     expect(() =>
-      ValidationRuleset.create({
+      Ruleset.create({
         name: "   ",
       }),
-    ).toThrow("ValidationRuleset requires a name.");
+    ).toThrow("Ruleset requires a name.");
   });
 });

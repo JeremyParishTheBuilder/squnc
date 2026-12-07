@@ -17,8 +17,6 @@ export function runMappingOrchestration(
 
   const engine = EngineRegistry.getInstance().engine(engineName);
 
-  //mapping.buildBusinessDatabase(engine, businessDatabaseName); // TODO
-
   mapping.import<PostgresInputBatch>({
     engine,
     discoveryResults,

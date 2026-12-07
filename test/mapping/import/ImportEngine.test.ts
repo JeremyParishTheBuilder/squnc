@@ -11,13 +11,13 @@ import {
 import { createTableTestSpec } from "../../utils/buildSchema.js";
 import { col, property } from "../../../src/ast/dsl.ts";
 import { ImportEngine } from "../../../src/mapping/import/ImportEngine.js";
-import { ImportRuleset } from "../../../src/mapping/import/ImportRuleset.js";
+import { Ruleset } from "../../../src/mapping/instruction/Ruleset.js";
 import type { PostgresInputBatch } from "../../../src/input/PostgresInputBatch.ts";
 import {
   DEFAULT_DISCOVERY_DATABASE_NAME,
   DiscoveryDatabaseBuilder,
 } from "../../../src/mapping/discovery/DiscoveryDatabaseBuilder.js";
-import { IMPORT_INSTRUCTION_TYPE } from "../../../src/mapping/import/ImportInstruction.ts";
+import { INSTRUCTION_TYPE } from "../../../src/mapping/instruction/Instruction.ts";
 import { DiscoveryIdentity } from "../../../src/mapping/discovery/DiscoveryIdentity.ts";
 
 describe("ImportEngine::import", () => {
@@ -50,8 +50,8 @@ describe("ImportEngine::import", () => {
     sql.useDatabase("DB1").execute();
 
     const ruleset = (sql: PostgresInputBatch) => {
-      return ImportRuleset.create({ name: "Test Import" }).withInstruction({
-        type: IMPORT_INSTRUCTION_TYPE.SQL,
+      return Ruleset.create({ name: "Test Import" }).withInstruction({
+        type: INSTRUCTION_TYPE.SQL,
         name: "Import Chain Directories",
         statements: [
           sql
@@ -85,11 +85,10 @@ describe("ImportEngine::import", () => {
       ruleset,
     });
 
-    expect(report.passed).toBe(true);
-    expect(report.failed).toBe(false);
+    expect(report.completed).toBe(true);
     expect(report.committed).toBe(true);
     expect(report.instructionResults).toHaveLength(1);
-    expect(report.instructionResults[0].status).toBe("succeeded");
+    expect(report.instructionResults[0].status).toBe("executed");
 
     const result = sql.select("*").from("Chains").execute();
 
@@ -134,19 +133,19 @@ describe("ImportEngine::import", () => {
       .asStatement();
 
     const ruleset = () => {
-      return ImportRuleset.create({ name: "Failing Import" })
+      return Ruleset.create({ name: "Failing Import" })
         .withInstruction({
-          type: IMPORT_INSTRUCTION_TYPE.SQL,
+          type: INSTRUCTION_TYPE.SQL,
           name: "Create Temporary Table",
           statements: [createTemporaryTable],
         })
         .withInstruction({
-          type: IMPORT_INSTRUCTION_TYPE.SQL,
+          type: INSTRUCTION_TYPE.SQL,
           name: "Fail on Missing Table",
           statements: [failingStatement],
         })
         .withInstruction({
-          type: IMPORT_INSTRUCTION_TYPE.SQL,
+          type: INSTRUCTION_TYPE.SQL,
           name: "Must Not Execute",
           statements: [createNeverCreatedTable],
         });
@@ -159,13 +158,12 @@ describe("ImportEngine::import", () => {
       ruleset: ruleset,
     });
 
-    expect(report.passed).toBe(false);
-    expect(report.failed).toBe(true);
+    expect(report.completed).toBe(false);
     expect(report.committed).toBe(false);
 
     expect(report.instructionResults).toHaveLength(3);
-    expect(report.instructionResults[0].status).toBe("succeeded");
-    expect(report.instructionResults[1].status).toBe("failed");
+    expect(report.instructionResults[0].status).toBe("executed");
+    expect(report.instructionResults[1].status).toBe("executed");
     expect(report.instructionResults[2].status).toBe("notExecuted");
 
     const failedResult = report.instructionResults[1];
@@ -188,10 +186,10 @@ describe("ImportEngine::import", () => {
     sql.createDatabase("DB1").execute();
     sql.useDatabase("DB1").execute();
 
-    const ruleset = ImportRuleset.create({
+    const ruleset = Ruleset.create({
       name: "Missing Discovery Database",
     }).withInstruction({
-      type: IMPORT_INSTRUCTION_TYPE.SQL,
+      type: INSTRUCTION_TYPE.SQL,
       name: "Read Discovery",
       statements: [
         sql
@@ -225,9 +223,9 @@ describe("ImportEngine::import", () => {
     sql.createDatabase(DEFAULT_DISCOVERY_DATABASE_NAME).execute();
 
     const ruleset = (sql: PostgresInputBatch) =>
-      ImportRuleset.create({ name: "Statement Failure Test" })
+      Ruleset.create({ name: "Statement Failure Test" })
         .withInstruction({
-          type: IMPORT_INSTRUCTION_TYPE.SQL,
+          type: INSTRUCTION_TYPE.SQL,
           name: "Two Statement Instruction",
           statements: [
             sql
@@ -246,7 +244,7 @@ describe("ImportEngine::import", () => {
           ],
         })
         .withInstruction({
-          type: IMPORT_INSTRUCTION_TYPE.SQL,
+          type: INSTRUCTION_TYPE.SQL,
           name: "Should Not Execute",
           statements: [
             sql
@@ -266,11 +264,11 @@ describe("ImportEngine::import", () => {
       ruleset: ruleset,
     });
 
-    expect(report.passed).toBe(false);
+    expect(report.completed).toBe(false);
     expect(report.committed).toBe(false);
 
     expect(report.instructionResults).toHaveLength(2);
-    expect(report.instructionResults[0].status).toBe("failed");
+    expect(report.instructionResults[0].status).toBe("executed");
     expect(report.instructionResults[0].failedStatementIndex).toBe(1);
     expect(report.instructionResults[0].error).toMatch(/MissingTable/i);
     expect(report.instructionResults[1].status).toBe("notExecuted");
@@ -298,8 +296,8 @@ describe("ImportEngine::import", () => {
     });
 
     const ruleset = (sql: PostgresInputBatch) =>
-      ImportRuleset.create({ name: "Empty Discovery Test" }).withInstruction({
-        type: IMPORT_INSTRUCTION_TYPE.SQL,
+      Ruleset.create({ name: "Empty Discovery Test" }).withInstruction({
+        type: INSTRUCTION_TYPE.SQL,
         name: "Import Chain Directories",
         statements: [
           sql
@@ -329,10 +327,9 @@ describe("ImportEngine::import", () => {
       ruleset,
     });
 
-    expect(report.passed).toBe(true);
-    expect(report.failed).toBe(false);
+    expect(report.completed).toBe(true);
     expect(report.committed).toBe(true);
-    expect(report.instructionResults[0].status).toBe("succeeded");
+    expect(report.instructionResults[0].status).toBe("executed");
 
     const result = sql.select("*").from("Chains").execute();
 
@@ -360,10 +357,10 @@ describe("ImportEngine::import", () => {
       "chainDirectory",
     );
 
-    const ruleset = ImportRuleset.create({
+    const ruleset = Ruleset.create({
       name: "Inference Import",
     }).withInstruction({
-      type: IMPORT_INSTRUCTION_TYPE.INFER,
+      type: INSTRUCTION_TYPE.INFER,
       name: "Infer Chain Directories",
       nodeType: "chainDirectory",
     });
@@ -376,11 +373,10 @@ describe("ImportEngine::import", () => {
       ruleset: () => ruleset,
     });
 
-    expect(report.passed).toBe(true);
-    expect(report.failed).toBe(false);
+    expect(report.completed).toBe(true);
     expect(report.committed).toBe(true);
     expect(report.instructionResults).toHaveLength(1);
-    expect(report.instructionResults[0].status).toBe("succeeded");
+    expect(report.instructionResults[0].status).toBe("executed");
 
     const database = engine.databases.requireByName("DB1");
     const table = database.tables.requireByName("chainDirectory");
@@ -418,14 +414,14 @@ describe("ImportEngine::import", () => {
     );
 
     const ruleset = (sql: PostgresInputBatch) =>
-      ImportRuleset.create({ name: "Mixed Import" })
+      Ruleset.create({ name: "Mixed Import" })
         .withInstruction({
-          type: IMPORT_INSTRUCTION_TYPE.INFER,
+          type: INSTRUCTION_TYPE.INFER,
           name: "Infer Chain Directories",
           nodeType: "chainDirectory",
         })
         .withInstruction({
-          type: IMPORT_INSTRUCTION_TYPE.SQL,
+          type: INSTRUCTION_TYPE.SQL,
           name: "Create Chains",
           statements: [
             sql
@@ -454,13 +450,12 @@ describe("ImportEngine::import", () => {
       ruleset,
     });
 
-    expect(report.passed).toBe(true);
-    expect(report.failed).toBe(false);
+    expect(report.completed).toBe(true);
     expect(report.committed).toBe(true);
 
     expect(report.instructionResults).toHaveLength(2);
-    expect(report.instructionResults[0].status).toBe("succeeded");
-    expect(report.instructionResults[1].status).toBe("succeeded");
+    expect(report.instructionResults[0].status).toBe("executed");
+    expect(report.instructionResults[1].status).toBe("executed");
 
     const result = sql.select("*").from("Chains").execute();
 
@@ -477,10 +472,10 @@ describe("ImportEngine::import", () => {
     sql.createDatabase("DB1").execute();
     sql.useDatabase("DB1").execute();
 
-    const ruleset = ImportRuleset.create({
+    const ruleset = Ruleset.create({
       name: "Missing DiscoveryResults",
     }).withInstruction({
-      type: IMPORT_INSTRUCTION_TYPE.INFER,
+      type: INSTRUCTION_TYPE.INFER,
       name: "Infer Chain Directories",
       nodeType: "chainDirectory",
     });
@@ -497,5 +492,45 @@ describe("ImportEngine::import", () => {
     const database = engine.databases.requireByName("DB1");
 
     expect(database.tables.hasByName("chainDirectory")).toBe(false);
+  });
+
+  it.each([
+    ["begin", (sql: PostgresInputBatch) => sql.begin().asStatement()],
+    ["commit", (sql: PostgresInputBatch) => sql.commit().asStatement()],
+    ["rollback", (sql: PostgresInputBatch) => sql.rollback().asStatement()],
+    [
+      "use_database",
+      (sql: PostgresInputBatch) => sql.useDatabase("OtherDB").asStatement(),
+    ],
+    [
+      "create_database",
+      (sql: PostgresInputBatch) => sql.createDatabase("OtherDB").asStatement(),
+    ],
+  ])("rejects %s statements", (_kind, createStatement) => {
+    const engine = freshEngine();
+    const sql = createTestPostgresSql(engine);
+
+    sql.createDatabase("BusinessDB").execute();
+    sql.createDatabase("DiscoveryDB").execute();
+
+    const statement = createStatement(sql);
+
+    const ruleset = () =>
+      Ruleset.create({ name: "User Import" }).withInstruction({
+        type: INSTRUCTION_TYPE.SQL,
+        name: "Invalid Transaction Control",
+        statements: [statement],
+      });
+
+    expect(() =>
+      ImportEngine.import({
+        engine,
+        businessDatabaseName: "BusinessDB",
+        discoveryDatabaseName: "DiscoveryDB",
+        ruleset,
+      }),
+    ).toThrow(
+      `Import instruction "Invalid Transaction Control" cannot contain "${statement.kind}" statements.`,
+    );
   });
 });

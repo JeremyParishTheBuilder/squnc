@@ -1,5 +1,3 @@
-import { ValidationRule } from "../../src/validation/ValidationRule.js";
-import { ValidationRuleset } from "../../src/validation/ValidationRuleset.js";
 import { ValidationEngine } from "../../src/validation/ValidationEngine.js";
 import { describe, expect, it } from "vitest";
 import { createTestPostgresSql, freshEngine } from "../utils/engineHelpers.js";
@@ -7,6 +5,9 @@ import { col } from "../../src/ast/dsl.js";
 import { SQL_DECIMAL, SQL_VARCHAR } from "../../src/types/SqlType.js";
 import { createTableTestSpec } from "../utils/buildSchema.js";
 import type { PostgresInputBatch } from "../../src/input/PostgresInputBatch.js";
+import { Ruleset } from "../../src/mapping/instruction/Ruleset.js";
+import { SqlInstruction } from "../../src/mapping/instruction/SqlInstruction.js";
+import { INSTRUCTION_TYPE } from "../../src/mapping/instruction/Instruction.js";
 
 describe("ValidationEngine::validate", () => {
   it("passes when a UNIQUE validation rule is satisfied", () => {
@@ -44,7 +45,7 @@ describe("ValidationEngine::validate", () => {
 
     sql.commit().execute();
 
-    const rule = new ValidationRule({
+    const rule = new SqlInstruction({
       name: "Unique User IDs",
       statements: [
         sql
@@ -56,9 +57,7 @@ describe("ValidationEngine::validate", () => {
     });
 
     const ruleset = () => {
-      return ValidationRuleset.create({ name: "User Validation" }).withRule(
-        rule,
-      );
+      return Ruleset.create({ name: "User Validation" }).withInstruction(rule);
     };
 
     const report = ValidationEngine.validate({
@@ -71,7 +70,7 @@ describe("ValidationEngine::validate", () => {
     expect(report.failed).toBe(false);
     expect(report.violationCount).toBe(0);
     expect(report.violations).toHaveLength(0);
-    expect(report.failedRules).toHaveLength(0);
+    expect(report.failedInstructions).toHaveLength(0);
   });
 
   it("reports a UNIQUE violation", () => {
@@ -109,7 +108,7 @@ describe("ValidationEngine::validate", () => {
 
     sql.commit().execute();
 
-    const rule = new ValidationRule({
+    const rule = new SqlInstruction({
       name: "Unique User IDs",
       statements: [
         sql
@@ -121,9 +120,7 @@ describe("ValidationEngine::validate", () => {
     });
 
     const ruleset = () => {
-      return ValidationRuleset.create({ name: "User Validation" }).withRule(
-        rule,
-      );
+      return Ruleset.create({ name: "User Validation" }).withInstruction(rule);
     };
 
     const report = ValidationEngine.validate({
@@ -135,7 +132,7 @@ describe("ValidationEngine::validate", () => {
     expect(report.passed).toBe(false);
     expect(report.failed).toBe(true);
     expect(report.violationCount).toBe(1);
-    expect(report.failedRules).toHaveLength(1);
+    expect(report.failedInstructions).toHaveLength(1);
 
     const violation = report.violations[0];
 
@@ -177,7 +174,7 @@ describe("ValidationEngine::validate", () => {
 
     sql.commit().execute();
 
-    const rule = new ValidationRule({
+    const rule = new SqlInstruction({
       name: "Positive User IDs",
       statements: [
         sql
@@ -189,9 +186,7 @@ describe("ValidationEngine::validate", () => {
     });
 
     const ruleset = () => {
-      return ValidationRuleset.create({ name: "User Validation" }).withRule(
-        rule,
-      );
+      return Ruleset.create({ name: "User Validation" }).withInstruction(rule);
     };
 
     const report = ValidationEngine.validate({
@@ -203,7 +198,7 @@ describe("ValidationEngine::validate", () => {
     expect(report.passed).toBe(false);
     expect(report.failed).toBe(true);
     expect(report.violationCount).toBe(1);
-    expect(report.failedRules).toHaveLength(1);
+    expect(report.failedInstructions).toHaveLength(1);
 
     const violation = report.violations[0];
 
@@ -263,7 +258,7 @@ describe("ValidationEngine::validate", () => {
 
     sql.commit().execute();
 
-    const rule = new ValidationRule({
+    const rule = new SqlInstruction({
       name: "Valid Order Users",
       statements: [
         sql
@@ -276,9 +271,7 @@ describe("ValidationEngine::validate", () => {
     });
 
     const ruleset = () => {
-      return ValidationRuleset.create({ name: "Order Validation" }).withRule(
-        rule,
-      );
+      return Ruleset.create({ name: "Order Validation" }).withInstruction(rule);
     };
 
     const report = ValidationEngine.validate({
@@ -339,7 +332,7 @@ describe("ValidationEngine::validate", () => {
 
     sql.commit().execute();
 
-    const passingRule = new ValidationRule({
+    const passingRule = new SqlInstruction({
       name: "Unique Names",
       statements: [
         sql
@@ -350,7 +343,7 @@ describe("ValidationEngine::validate", () => {
       ],
     });
 
-    const failingRule = new ValidationRule({
+    const failingRule = new SqlInstruction({
       name: "Unique IDs",
       statements: [
         sql
@@ -362,9 +355,9 @@ describe("ValidationEngine::validate", () => {
     });
 
     const ruleset = () => {
-      return ValidationRuleset.create({ name: "User Validation" })
-        .withRule(passingRule)
-        .withRule(failingRule);
+      return Ruleset.create({ name: "User Validation" })
+        .withInstruction(passingRule)
+        .withInstruction(failingRule);
     };
 
     const report = ValidationEngine.validate({
@@ -373,17 +366,17 @@ describe("ValidationEngine::validate", () => {
       ruleset,
     });
 
-    expect(report.ruleResults).toHaveLength(2);
+    expect(report.instructionResults).toHaveLength(2);
 
-    expect(report.ruleResults[0].rule.name).toBe("Unique Names");
-    expect(report.ruleResults[0].passed).toBe(true);
+    expect(report.instructionResults[0].instruction.name).toBe("Unique Names");
+    expect(report.instructionResults[0].passed).toBe(true);
 
-    expect(report.ruleResults[1].rule.name).toBe("Unique IDs");
-    expect(report.ruleResults[1].failed).toBe(true);
+    expect(report.instructionResults[1].instruction.name).toBe("Unique IDs");
+    expect(report.instructionResults[1].failed).toBe(true);
 
     expect(report.passed).toBe(false);
     expect(report.failed).toBe(true);
-    expect(report.failedRules).toHaveLength(1);
+    expect(report.failedInstructions).toHaveLength(1);
     expect(report.violationCount).toBe(1);
   });
 
@@ -422,7 +415,7 @@ describe("ValidationEngine::validate", () => {
 
     sql.commit().execute();
 
-    const rule = new ValidationRule({
+    const rule = new SqlInstruction({
       name: "User Constraints",
       statements: [
         sql
@@ -440,9 +433,7 @@ describe("ValidationEngine::validate", () => {
     });
 
     const ruleset = () => {
-      return ValidationRuleset.create({ name: "User Validation" }).withRule(
-        rule,
-      );
+      return Ruleset.create({ name: "User Validation" }).withInstruction(rule);
     };
 
     const report = ValidationEngine.validate({
@@ -493,7 +484,7 @@ describe("ValidationEngine::validate", () => {
 
     sql.commit().execute();
 
-    const rule = new ValidationRule({
+    const rule = new SqlInstruction({
       name: "User Constraints",
       statements: [
         sql
@@ -511,9 +502,7 @@ describe("ValidationEngine::validate", () => {
     });
 
     const ruleset = () => {
-      return ValidationRuleset.create({ name: "User Validation" }).withRule(
-        rule,
-      );
+      return Ruleset.create({ name: "User Validation" }).withInstruction(rule);
     };
 
     const report = ValidationEngine.validate({
@@ -561,7 +550,7 @@ describe("ValidationEngine::validate", () => {
 
     sql.commit().execute();
 
-    const rule = new ValidationRule({
+    const rule = new SqlInstruction({
       name: "Unique IDs",
       statements: [
         sql
@@ -573,9 +562,7 @@ describe("ValidationEngine::validate", () => {
     });
 
     const ruleset = () => {
-      return ValidationRuleset.create({ name: "User Validation" }).withRule(
-        rule,
-      );
+      return Ruleset.create({ name: "User Validation" }).withInstruction(rule);
     };
 
     const firstReport = ValidationEngine.validate({
@@ -595,7 +582,7 @@ describe("ValidationEngine::validate", () => {
     expect(secondReport.passed).toBe(true);
   });
 
-  it("propagates unexpected errors", () => {
+  it("records unexpected instruction errors in the report", () => {
     const engine = freshEngine();
     const sql = createTestPostgresSql(engine);
 
@@ -618,30 +605,160 @@ describe("ValidationEngine::validate", () => {
 
     sql.commit().execute();
 
-    const rule = new ValidationRule({
-      name: "Invalid Constraint",
-      statements: [
-        sql
-          .alterTable("MissingTable")
-          .addConstraint("UniqueIds")
-          .unique(["Id"])
-          .asConstraintStatement(),
-      ],
+    const ruleset = (sql: PostgresInputBatch) =>
+      Ruleset.create({ name: "User Validation" }).withInstruction({
+        type: INSTRUCTION_TYPE.SQL,
+        name: "Missing Table",
+        statements: [
+          sql
+            .alterTable("MissingTable")
+            .addConstraint("MissingConstraint")
+            .unique(["Id"])
+            .asConstraintStatement(),
+        ],
+      });
+
+    const report = ValidationEngine.validate({
+      engine,
+      databaseName: "DB1",
+      ruleset,
     });
 
-    const ruleset = () => {
-      return ValidationRuleset.create({ name: "User Validation" }).withRule(
-        rule,
-      );
-    };
+    expect(report.completed).toBe(false);
+    expect(report.passed).toBe(false);
+    expect(report.instructionResults).toHaveLength(1);
+    expect(report.instructionResults[0].status).toBe("executed");
+    expect(report.instructionResults[0].error).toBeDefined();
+    expect(report.instructionResults[0].violations).toHaveLength(0);
+  });
 
-    expect(() =>
-      ValidationEngine.validate({
-        engine,
-        databaseName: "DB1",
-        ruleset,
-      }),
-    ).toThrow();
+  it("continues evaluating instructions after an unexpected instruction error", () => {
+    const engine = freshEngine();
+    const sql = createTestPostgresSql(engine);
+
+    sql.createDatabase("DB1").execute();
+    sql.useDatabase("DB1").execute();
+
+    sql.begin().execute();
+
+    sql
+      .createTable(
+        ...createTableTestSpec("Users", {
+          Id: {
+            type: SQL_DECIMAL,
+            nullable: false,
+          },
+        }),
+      )
+      .execute();
+
+    sql.commit().execute();
+
+    const ruleset = (sql: PostgresInputBatch) =>
+      Ruleset.create({ name: "User Validation" })
+        .withInstruction({
+          type: INSTRUCTION_TYPE.SQL,
+          name: "Missing Table",
+          statements: [
+            sql
+              .alterTable("MissingTable")
+              .addConstraint("MissingConstraint")
+              .unique(["Id"])
+              .asStatement(),
+          ],
+        })
+        .withInstruction({
+          type: INSTRUCTION_TYPE.SQL,
+          name: "Valid Constraint",
+          statements: [
+            sql
+              .alterTable("Users")
+              .addConstraint("UniqueUserIds")
+              .unique(["Id"])
+              .asStatement(),
+          ],
+        });
+
+    const report = ValidationEngine.validate({
+      engine,
+      databaseName: "DB1",
+      ruleset,
+    });
+
+    expect(report.instructionResults).toHaveLength(2);
+
+    expect(report.instructionResults[0].instruction.name).toBe("Missing Table");
+    expect(report.instructionResults[0].status).toBe("executed");
+    expect(report.instructionResults[0].error).toBeDefined();
+
+    expect(report.instructionResults[1].instruction.name).toBe(
+      "Valid Constraint",
+    );
+    expect(report.instructionResults[1].status).toBe("executed");
+    expect(report.instructionResults[1].passed).toBe(true);
+
+    expect(report.completed).toBe(false);
+    expect(report.passed).toBe(false);
+  });
+
+  it("rolls back changes after an unexpected instruction error", () => {
+    const engine = freshEngine();
+    const sql = createTestPostgresSql(engine);
+
+    sql.createDatabase("DB1").execute();
+    sql.useDatabase("DB1").execute();
+
+    sql.begin().execute();
+
+    sql
+      .createTable(
+        ...createTableTestSpec("Users", {
+          Id: {
+            type: SQL_DECIMAL,
+            nullable: false,
+          },
+        }),
+      )
+      .execute();
+
+    sql.commit().execute();
+
+    const ruleset = (sql: PostgresInputBatch) =>
+      Ruleset.create({ name: "User Validation" }).withInstruction({
+        type: INSTRUCTION_TYPE.SQL,
+        name: "Create and Fail",
+        statements: [
+          sql
+            .createTable(
+              ...createTableTestSpec("Temporary", {
+                Id: {
+                  type: SQL_DECIMAL,
+                  nullable: false,
+                },
+              }),
+            )
+            .asStatement(),
+
+          sql
+            .alterTable("MissingTable")
+            .addConstraint("MissingConstraint")
+            .unique(["Id"])
+            .asStatement(),
+        ],
+      });
+
+    const report = ValidationEngine.validate({
+      engine,
+      databaseName: "DB1",
+      ruleset,
+    });
+
+    expect(report.completed).toBe(false);
+    expect(report.instructionResults[0].error).toBeDefined();
+
+    const database = engine.databases.requireByName("DB1");
+
+    expect(database.tables.hasByName("Temporary")).toBe(false);
   });
 });
 
@@ -675,7 +792,8 @@ describe("ValidationEngine::validate participants", () => {
     sql.commit().execute();
 
     const ruleset = (sql: PostgresInputBatch) => {
-      return ValidationRuleset.create({ name: "User Validation" }).withRule({
+      return Ruleset.create({ name: "User Validation" }).withInstruction({
+        type: INSTRUCTION_TYPE.SQL,
         name: "Positive IDs",
         statements: [
           sql
@@ -734,7 +852,8 @@ describe("ValidationEngine::validate participants", () => {
     sql.commit().execute();
 
     const ruleset = (sql: PostgresInputBatch) => {
-      return ValidationRuleset.create({ name: "User Validation" }).withRule({
+      return Ruleset.create({ name: "User Validation" }).withInstruction({
+        type: INSTRUCTION_TYPE.SQL,
         name: "Unique IDs",
         statements: [
           sql
@@ -821,9 +940,10 @@ describe("ValidationEngine::validate participants", () => {
     sql.commit().execute();
 
     const ruleset = (sql: PostgresInputBatch) => {
-      return ValidationRuleset.create({
+      return Ruleset.create({
         name: "Relationship Validation",
-      }).withRule({
+      }).withInstruction({
+        type: INSTRUCTION_TYPE.SQL,
         name: "Valid Parent References",
         statements: [
           sql
@@ -890,7 +1010,8 @@ describe("ValidationEngine::validate rule evaluation", () => {
     sql.commit().execute();
 
     const ruleset = (sql: PostgresInputBatch) => {
-      return ValidationRuleset.create({ name: "User Validation" }).withRule({
+      return Ruleset.create({ name: "User Validation" }).withInstruction({
+        type: INSTRUCTION_TYPE.SQL,
         name: "User Constraints",
         statements: [
           sql
@@ -915,113 +1036,148 @@ describe("ValidationEngine::validate rule evaluation", () => {
     });
 
     expect(report.violationCount).toBe(1);
-    expect(report.ruleResults).toHaveLength(1);
-    expect(report.ruleResults[0].violations).toHaveLength(1);
-  });
-});
-
-it("does not modify committed database state", () => {
-  const engine = freshEngine();
-  const sql = createTestPostgresSql(engine);
-
-  sql.createDatabase("DB1").execute();
-
-  sql.useDatabase("DB1").execute();
-
-  sql.begin().execute();
-
-  sql
-    .createTable(
-      ...createTableTestSpec("Users", {
-        Id: {
-          type: SQL_DECIMAL,
-          nullable: false,
-        },
-      }),
-    )
-    .execute();
-
-  sql
-    .insertInto("Users", ["Id"])
-    .values([[1], [1]])
-    .execute();
-
-  sql.commit().execute();
-
-  const databaseBefore = engine.databases.requireByName("DB1");
-  const tableBefore = databaseBefore.tables.requireByName("Users");
-
-  const ruleset = (sql: PostgresInputBatch) => {
-    return ValidationRuleset.create({ name: "User Validation" }).withRule({
-      name: "Unique IDs",
-      statements: [
-        sql
-          .alterTable("Users")
-          .addConstraint("UniqueIds")
-          .unique(["Id"])
-          .asConstraintStatement(),
-      ],
-    });
-  };
-
-  const report = ValidationEngine.validate({
-    engine,
-    databaseName: "DB1",
-    ruleset,
+    expect(report.instructionResults).toHaveLength(1);
+    expect(report.instructionResults[0].violations).toHaveLength(1);
   });
 
-  expect(report.failed).toBe(true);
+  it("does not modify committed database state", () => {
+    const engine = freshEngine();
+    const sql = createTestPostgresSql(engine);
 
-  const databaseAfter = engine.databases.requireByName("DB1");
-  const tableAfter = databaseAfter.tables.requireByName("Users");
+    sql.createDatabase("DB1").execute();
 
-  expect(databaseAfter).toBe(databaseBefore);
-  expect(tableAfter).toBe(tableBefore);
-  expect(tableAfter.requireRow(0)).toEqual([1]);
-  expect(tableAfter.requireRow(1)).toEqual([1]);
-});
+    sql.useDatabase("DB1").execute();
 
-it("propagates unexpected errors", () => {
-  const engine = freshEngine();
-  const sql = createTestPostgresSql(engine);
+    sql.begin().execute();
 
-  sql.createDatabase("DB1").execute();
+    sql
+      .createTable(
+        ...createTableTestSpec("Users", {
+          Id: {
+            type: SQL_DECIMAL,
+            nullable: false,
+          },
+        }),
+      )
+      .execute();
 
-  sql.useDatabase("DB1").execute();
+    sql
+      .insertInto("Users", ["Id"])
+      .values([[1], [1]])
+      .execute();
 
-  sql.begin().execute();
+    sql.commit().execute();
 
-  sql
-    .createTable(
-      ...createTableTestSpec("Users", {
-        Id: {
-          type: SQL_DECIMAL,
-          nullable: false,
-        },
-      }),
-    )
-    .execute();
+    const databaseBefore = engine.databases.requireByName("DB1");
+    const tableBefore = databaseBefore.tables.requireByName("Users");
 
-  sql.commit().execute();
+    const ruleset = (sql: PostgresInputBatch) => {
+      return Ruleset.create({ name: "User Validation" }).withInstruction({
+        type: INSTRUCTION_TYPE.SQL,
+        name: "Unique IDs",
+        statements: [
+          sql
+            .alterTable("Users")
+            .addConstraint("UniqueIds")
+            .unique(["Id"])
+            .asConstraintStatement(),
+        ],
+      });
+    };
 
-  const ruleset = (sql: PostgresInputBatch) => {
-    return ValidationRuleset.create({ name: "User Validation" }).withRule({
-      name: "Missing Table",
-      statements: [
-        sql
-          .alterTable("MissingTable")
-          .addConstraint("MissingConstraint")
-          .unique(["Id"])
-          .asConstraintStatement(),
-      ],
-    });
-  };
-
-  expect(() =>
-    ValidationEngine.validate({
+    const report = ValidationEngine.validate({
       engine,
       databaseName: "DB1",
       ruleset,
-    }),
-  ).toThrow();
+    });
+
+    expect(report.failed).toBe(true);
+
+    const databaseAfter = engine.databases.requireByName("DB1");
+    const tableAfter = databaseAfter.tables.requireByName("Users");
+
+    expect(databaseAfter).toBe(databaseBefore);
+    expect(tableAfter).toBe(tableBefore);
+    expect(tableAfter.requireRow(0)).toEqual([1]);
+    expect(tableAfter.requireRow(1)).toEqual([1]);
+  });
+
+  describe("ValidationEngine::validate preflight", () => {
+    it("throws when the validation database does not exist", () => {
+      const engine = freshEngine();
+
+      const ruleset = () => Ruleset.create({ name: "User Validation" });
+
+      expect(() =>
+        ValidationEngine.validate({
+          engine,
+          databaseName: "MissingDB",
+          ruleset,
+        }),
+      ).toThrow('Validation database "MissingDB" does not exist.');
+    });
+
+    it("rejects INFER instructions", () => {
+      const engine = freshEngine();
+      const sql = createTestPostgresSql(engine);
+
+      sql.createDatabase("DB1").execute();
+
+      const ruleset = () =>
+        Ruleset.create({ name: "User Validation" }).withInstruction({
+          type: INSTRUCTION_TYPE.INFER,
+          name: "Infer Semantic Chains",
+          nodeType: "SemanticChain",
+        });
+
+      expect(() =>
+        ValidationEngine.validate({
+          engine,
+          databaseName: "DB1",
+          ruleset,
+        }),
+      ).toThrow(
+        'Validation instruction "Infer Semantic Chains" must be a SQL instruction.',
+      );
+    });
+
+    it.each([
+      ["begin", (sql: PostgresInputBatch) => sql.begin().asStatement()],
+      ["commit", (sql: PostgresInputBatch) => sql.commit().asStatement()],
+      ["rollback", (sql: PostgresInputBatch) => sql.commit().asStatement()],
+      [
+        "use_database",
+        (sql: PostgresInputBatch) => sql.useDatabase("OtherDB").asStatement(),
+      ],
+      [
+        "create_database",
+        (sql: PostgresInputBatch) =>
+          sql.createDatabase("OtherDB").asStatement(),
+      ],
+    ])("rejects %s statements", (_kind, createStatement) => {
+      const engine = freshEngine();
+      const sql = createTestPostgresSql(engine);
+
+      sql.createDatabase("DB1").execute();
+
+      const statement = createStatement(sql);
+
+      const ruleset = () =>
+        Ruleset.create({ name: "User Validation" }).withInstruction({
+          type: INSTRUCTION_TYPE.SQL,
+          name: "Invalid Transaction Control",
+          statements: [statement],
+        });
+
+      expect(() =>
+        ValidationEngine.validate({
+          engine,
+          databaseName: "DB1",
+          ruleset,
+        }),
+      ).toThrow(
+        `Validation instruction "Invalid Transaction Control" cannot contain "${statement.kind}" statements.`,
+      );
+    });
+  });
 });
