@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { DiscoveryIdentity } from "../../../src/mapping/discovery/DiscoveryIdentity.js";
 import { DiscoveryResults } from "../../../src/mapping/discovery/DiscoveryResults.js";
 import { DiscoveryResult } from "../../../src/mapping/discovery/DiscoveryResult.js";
+import type { StructuredValue } from "../../../src/mapping/value/StructuredValue.js";
 
 describe("Discovery::DiscoveryResults", () => {
   const identity = DiscoveryIdentity.empty();
@@ -87,6 +88,27 @@ describe("Discovery::DiscoveryResults", () => {
     expect(result.nodeType).toBe("chainFile");
     expect(result.identity).toBe(identity);
     expect(result.value).toBe("test-value");
+    expect(result.captures).toBe(captures);
+  });
+
+  it("preserves supplied captures", () => {
+    const results = new DiscoveryResults();
+
+    const captures = new Map<string, StructuredValue>([
+      ["chain_name", "cosmoshub"],
+      ["config", { enabled: true }],
+    ]);
+
+    const result = results.createDiscoveryResult(
+      null,
+      "chainFile",
+      identity,
+      "test-value",
+      {},
+      captures,
+    );
+
+    expect(result.captures).toEqual(captures);
     expect(result.captures).toBe(captures);
   });
 });

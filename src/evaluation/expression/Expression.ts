@@ -3,5 +3,4 @@ import { type RowView } from "../../relational/RowView.js";
 
 export interface Expression<TContext = RowView, TValue = ColumnValue> {
   evaluate(context: TContext): TValue;
-  consumedKeys?(): readonly string[];
 }

@@ -31,7 +31,7 @@ export const chainRegistry_DiscoveryDefinition = () => {
     matcher: isNull(literal(null)),
     nodeType: "asset",
     captures: {
-      base: json_value(payload(), "$.base"),
+      asset: json_value(payload(), "$.base"),
       owner: concat(
         literal("Asset:"),
         json_value(capture("chain"), "$"),
@@ -57,14 +57,59 @@ export const chainRegistry_DiscoveryDefinition = () => {
     children: [assetsArrayNode],
   });
 
+  //TODO, below
+  // const imageNode = new DiscoveryNode({
+  //   navigator: new StructuredArrayNavigator(),
+  //   matcher: isNull(literal(null)),
+  //   nodeType: "image",
+  //   captures: {
+  //     owner: case_(
+  //       [
+  //         {
+  //           when: isNotNull(capture("asset")),
+  //           then: concat(
+  //             literal("Asset:"),
+  //             json_value(capture("chain"), "$"),
+  //             literal(":"),
+  //             json_value(payload(), "$.asset"),
+  //           )
+  //         },
+  //       ],
+  //       concat(
+  //         literal("Chain:"),
+  //         json_value(capture("chain"), "$"),
+  //       ),
+  //     ),
+  //     isDefault: json_value(elementIndex(), "$.arrayIndex").eq(0),
+  //     logo: literal(false),
+  //   },
+  //   children: [],
+  // });
+
+  // const imagesArrayNode = new DiscoveryNode({
+  //   navigator: new StructuredObjectNavigator(),
+  //   matcher: propertyName().eq("images"),
+  //   nodeType: "imagesArray",
+  //   children: [imageNode],
+  // });
+
+  // const chainFileNode = new DiscoveryNode({
+  //   navigator: new DirectoryNavigator(),
+  //   matcher: every(isFile(), basename().eq("chain.json")),
+  //   decoder: new JsonDecoder(),
+  //   nodeType: "chainFile",
+  //   children: [imagesArrayNode],
+  // });
+  //TODO, above
+
   const chainFileNode = new DiscoveryNode({
     navigator: new DirectoryNavigator(),
     matcher: every(isFile(), basename().eq("chain.json")),
     decoder: new JsonDecoder(),
     nodeType: "chainFile",
-    captures: {
-      owner: concat(literal("Chain:"), json_value(capture("chain"), "$")),
-    },
+    // captures: {
+    //   owner: concat(literal("Chain:"), json_value(capture("chain"), "$")),
+    // }, // TODO
     children: [],
   });
 

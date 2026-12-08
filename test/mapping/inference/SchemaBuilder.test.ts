@@ -3,7 +3,17 @@ import { SchemaBuilder } from "../../../src/mapping/inference/SchemaBuilder.js";
 import { exampleChainRegistry_DiscoveryDefinition } from "../../../src/mapping/discovery/example.js";
 import { DiscoveryResults } from "../../../src/mapping/discovery/DiscoveryResults.ts";
 import { DiscoveryIdentity } from "../../../src/mapping/discovery/DiscoveryIdentity.ts";
-import { createTestDiscoveryResults } from "../../utils/importHelpers.ts";
+import {
+  createTestDiscoveryResults,
+  ROOT_NODE_TYPE,
+} from "../../utils/importHelpers.ts";
+import type { StructuredValue } from "../../../src/mapping/value/StructuredValue.ts";
+import {
+  SQL_BOOLEAN,
+  SQL_INTEGER,
+  SQL_JSON,
+  SQL_VARCHAR,
+} from "../../../src/types/SqlType.ts";
 
 describe("SchemaBuilder", () => {
   it("infers nested object properties as columns", () => {
@@ -576,6 +586,183 @@ describe("SchemaBuilder", () => {
 
       expect(table!.columns.has("chain_name")).toBe(true);
       expect(table!.columns.has("chainFile__chain_name")).toBe(false);
+    });
+
+    it("rejects an inferred arrayIndex column that conflicts with structural metadata", () => {
+      const discoveryResults = createTestDiscoveryResults([
+        {
+          identity: new DiscoveryIdentity(["alpha"]),
+          value: {
+            images: [
+              {
+                arrayIndex: 10,
+                url: "https://example.com/image.png",
+              },
+            ],
+          },
+        },
+      ]);
+
+      const schemaBuilder = new SchemaBuilder();
+
+      expect(() => {
+        schemaBuilder.observeDiscoveryResults(discoveryResults);
+      }).toThrow(
+        /Payload property 'arrayIndex'.*conflicts with a reserved inferred column/i,
+      );
+    });
+  });
+
+  describe("captures", () => {
+    it("does not infer capture columns by default", () => {
+      const discoveryResults = createTestDiscoveryResults([
+        {
+          value: { chain_name: "cosmoshub" },
+          captures: new Map([["source_name", "cosmoshub.json"]]),
+        },
+      ]);
+
+      const builder = new SchemaBuilder();
+
+      builder.observeDiscoveryResults(discoveryResults);
+
+      const table = builder.schema.tables.get(ROOT_NODE_TYPE);
+
+      expect(table).toBeDefined();
+      expect(table!.columns.has("source_name")).toBe(false);
+      expect(table!.columns.has("chain_name")).toBe(true);
+    });
+
+    it("infers scalar capture columns when enabled", () => {
+      const discoveryResults = createTestDiscoveryResults([
+        {
+          value: { chain_name: "cosmoshub" },
+          captures: new Map<string, StructuredValue>([
+            ["source_name", "cosmoshub.json"],
+            ["is_valid", true],
+            ["chain_id", 1],
+          ]),
+        },
+      ]);
+
+      const builder = new SchemaBuilder();
+
+      builder.observeDiscoveryResults(discoveryResults, undefined, {
+        includeCaptures: true,
+      });
+
+      const table = builder.schema.tables.get(ROOT_NODE_TYPE)!;
+
+      expect(table.columns.get("source_name")?.requireType()).toEqual(
+        SQL_VARCHAR,
+      );
+      expect(table.columns.get("is_valid")?.requireType()).toEqual(SQL_BOOLEAN);
+      expect(table.columns.get("chain_id")?.requireType()).toEqual(SQL_INTEGER);
+    });
+
+    it("infers structured captures as JSON columns without flattening them", () => {
+      const discoveryResults = createTestDiscoveryResults([
+        {
+          captures: new Map<string, StructuredValue>([
+            ["config", { enabled: true, version: 2 }],
+            ["supported_assets", ["uatom", "uosmo"]],
+          ]),
+        },
+      ]);
+
+      const builder = new SchemaBuilder();
+
+      builder.observeDiscoveryResults(discoveryResults, undefined, {
+        includeCaptures: true,
+      });
+
+      const table = builder.schema.tables.get(ROOT_NODE_TYPE)!;
+
+      expect(table.columns.get("config")?.requireType()).toEqual(SQL_JSON);
+      expect(table.columns.get("supported_assets")?.requireType()).toEqual(
+        SQL_JSON,
+      );
+
+      expect(table.columns.has("config__enabled")).toBe(false);
+      expect(table.columns.has("config__version")).toBe(false);
+    });
+
+    it("marks a capture column nullable when a result does not contain it", () => {
+      const discoveryResults = createTestDiscoveryResults([
+        {
+          captures: new Map<string, StructuredValue>([
+            ["source_name", "first.json"],
+          ]),
+        },
+        {
+          captures: new Map<string, StructuredValue>(),
+        },
+      ]);
+
+      const builder = new SchemaBuilder();
+
+      builder.observeDiscoveryResults(discoveryResults, undefined, {
+        includeCaptures: true,
+      });
+
+      const table = builder.schema.tables.get(ROOT_NODE_TYPE)!;
+
+      expect(table.columns.get("source_name")?.nullable).toBe(true);
+    });
+
+    it("marks a capture column nullable when a capture value is null", () => {
+      const discoveryResults = createTestDiscoveryResults([
+        {
+          captures: new Map<string, StructuredValue>([["source_name", null]]),
+        },
+      ]);
+
+      const builder = new SchemaBuilder();
+
+      builder.observeDiscoveryResults(discoveryResults, undefined, {
+        includeCaptures: true,
+      });
+
+      const table = builder.schema.tables.get(ROOT_NODE_TYPE)!;
+
+      expect(table.columns.get("source_name")?.nullable).toBe(true);
+    });
+
+    it("rejects a capture column that conflicts with a payload column", () => {
+      const discoveryResults = createTestDiscoveryResults([
+        {
+          value: { chain_name: "cosmoshub" },
+          captures: new Map<string, StructuredValue>([
+            ["chain_name", "another-value"],
+          ]),
+        },
+      ]);
+
+      const builder = new SchemaBuilder();
+
+      expect(() => {
+        builder.observeDiscoveryResults(discoveryResults, undefined, {
+          includeCaptures: true,
+        });
+      }).toThrow(
+        /Capture 'chain_name' in nodeType 'chainFile' conflicts with an existing inferred column\./,
+      );
+    });
+
+    it("rejects a capture column that conflicts with a reserved column", () => {
+      const discoveryResults = createTestDiscoveryResults([
+        {
+          captures: new Map<string, StructuredValue>([["resultId", 123]]),
+        },
+      ]);
+
+      const builder = new SchemaBuilder();
+
+      expect(() => {
+        builder.observeDiscoveryResults(discoveryResults, undefined, {
+          includeCaptures: true,
+        });
+      }).toThrow(/resultId.*reserved|reserved.*resultId/i);
     });
   });
 });

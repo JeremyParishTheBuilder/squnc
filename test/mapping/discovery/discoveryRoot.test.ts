@@ -9,6 +9,7 @@ import { SelfNavigator } from "../../../src/mapping/discovery/navigation/SelfNav
 import { FsDiscoverySource } from "../../../src/mapping/discovery/nodejs/FsDiscoverySource.js";
 import type { FsObject } from "../../../src/mapping/discovery/nodejs/FsObject.js";
 import { isDirectory } from "../../../src/mapping/dsl/predicate/functions.js";
+import { literal } from "../../../src/mapping/dsl/expression/functions.js";
 
 class TestDirectory extends Directory {
   constructor(
@@ -122,5 +123,63 @@ describe("Discovery::DiscoveryRoot", () => {
     expect(rootResult!.parentResultId).toBeNull();
     expect(branchResult!.parentResultId).toBe(rootResult!.resultId);
     expect(leafResult!.parentResultId).toBe(branchResult!.resultId);
+  });
+
+  it("inherits captures from parent nodes and allows children to override them", () => {
+    const leaf = new TestDirectory("/root/leaf");
+    const rootDirectory = new TestDirectory("/root", [leaf]);
+
+    const childNode = new DiscoveryNode({
+      nodeType: "child",
+      navigator: new DirectoryNavigator(),
+      matcher: isDirectory(),
+      captures: {
+        owner: literal("child-owner"),
+      },
+      children: [],
+    });
+
+    const rootNode = new DiscoveryNode({
+      nodeType: "root",
+      navigator: new SelfNavigator(Directory),
+      matcher: isDirectory(),
+      captures: {
+        chain_name: literal("cosmoshub"),
+        owner: literal("root-owner"),
+      },
+      children: [childNode],
+    });
+
+    const root = new DiscoveryRoot(
+      new FsDiscoverySource(rootDirectory),
+      rootNode,
+    );
+
+    const discovered = root.discover().getAll();
+
+    const rootResult = discovered.find((result) => result.nodeType === "root");
+
+    const childResult = discovered.find(
+      (result) => result.nodeType === "child",
+    );
+
+    expect(rootResult).toBeDefined();
+    expect(childResult).toBeDefined();
+
+    // The root retains its own captures.
+    expect(rootResult!.captures).toEqual(
+      new Map([
+        ["chain_name", "cosmoshub"],
+        ["owner", "root-owner"],
+      ]),
+    );
+
+    // The child inherits chain_name and overrides owner.
+    expect(childResult!.captures).toEqual(
+      new Map([
+        ["chain_name", "cosmoshub"],
+        ["owner", "child-owner"],
+      ]),
+    );
   });
 });

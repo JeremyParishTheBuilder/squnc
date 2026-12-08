@@ -115,6 +115,8 @@ Captures and metadata serve different purposes:
 
 Discovery should preserve useful source information without taking responsibility for deriving the final relational representation.
 
+Captures are carried through the discovery context. Child results can therefore retain captures established by parent results. If a child defines a capture with a name already present in its inherited context, the child's capture value overrides the inherited value for that result and its descendants.
+
 ## Discovery Identity
 
 Discovery distinguishes result relationships from physical identity.

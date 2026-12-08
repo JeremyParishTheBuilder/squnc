@@ -7,8 +7,4 @@ export class ExpressionBuilder<TContext, TResult = ColumnValue> {
   evaluate(context: TContext): TResult {
     return this.expression.evaluate(context);
   }
-
-  consumedKeys(): readonly string[] {
-    return this.expression.consumedKeys?.() ?? [];
-  }
 }

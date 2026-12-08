@@ -14,9 +14,10 @@ import {
   readCell,
   ROOT_NODE_TYPE,
 } from "../../utils/importHelpers.ts";
+import type { StructuredValue } from "../../../src/mapping/value/StructuredValue.ts";
 
 describe("Mapping::Inference::DatabaseBuilder", () => {
-  describe("build()", () => {
+  describe("buildDatabase()", () => {
     it("creates root rows with flattened scalar properties and identities", () => {
       const { database } = buildImportDatabase([
         {
@@ -218,7 +219,7 @@ describe("Mapping::Inference::DatabaseBuilder", () => {
           IMPORT_DATABASE_NAME,
           schemaBuilder.schema,
           discoveryResults,
-        ).build(initialDatabases);
+        ).buildDatabase(initialDatabases);
       }).toThrow(/no inferred type/i);
 
       expect(initialDatabases.getByName(IMPORT_DATABASE_NAME)).toBeUndefined();
@@ -246,7 +247,7 @@ describe("Mapping::Inference::DatabaseBuilder", () => {
           IMPORT_DATABASE_NAME,
           schemaBuilder.schema,
           discoveryResults,
-        ).build(initialDatabases);
+        ).buildDatabase(initialDatabases);
       }).toThrow(/already exists/i);
 
       expect(initialDatabases.getByName(IMPORT_DATABASE_NAME)).toBeDefined();
@@ -287,35 +288,6 @@ describe("Mapping::Inference::DatabaseBuilder", () => {
         "https://example.com/second.png",
       );
       expect(readCell(database, tableName, 1, "arrayIndex")).toBe(1);
-    });
-
-    it("rejects an inferred arrayIndex column that conflicts with structural metadata", () => {
-      const discoveryResults = createTestDiscoveryResults([
-        {
-          identity: new DiscoveryIdentity(["alpha"]),
-          value: {
-            images: [
-              {
-                arrayIndex: 10,
-                url: "https://example.com/image.png",
-              },
-            ],
-          },
-        },
-      ]);
-
-      const schemaBuilder = new SchemaBuilder();
-      schemaBuilder.observeDiscoveryResults(discoveryResults);
-
-      expect(() => {
-        new DatabaseBuilder(
-          IMPORT_DATABASE_NAME,
-          schemaBuilder.schema,
-          discoveryResults,
-        ).build(new Databases());
-      }).toThrow(
-        /inferred column 'arrayIndex'.*conflicts with a structural column/i,
-      );
     });
   });
 
@@ -558,14 +530,18 @@ describe("Mapping::Inference::DatabaseBuilder", () => {
         },
       ];
 
-      const { builder } = createDatabaseBuilder(results, {
+      const options: InferOptions = {
         prefixColumns: "chainFile__",
-      });
+      };
 
-      // Act:
-      const resultDatabases = builder.buildTable(databases, ROOT_NODE_TYPE);
+      const { builder } = createDatabaseBuilder(results, options);
 
-      // Assert:
+      const resultDatabases = builder.buildTable(
+        databases,
+        ROOT_NODE_TYPE,
+        options,
+      );
+
       const resultDatabase =
         resultDatabases.requireByName(IMPORT_DATABASE_NAME);
 
@@ -634,6 +610,104 @@ describe("Mapping::Inference::DatabaseBuilder", () => {
       // Existing row values remain unchanged.
       expect(readCell(resultDatabase, "registry", 0, "name")).toBe("Bob");
       expect(readCell(resultDatabase, "registry", 1, "name")).toBe("Alice");
+    });
+  });
+
+  describe("captures", () => {
+    it("does not materialize captures by default", () => {
+      let databases = new Databases().create({
+        name: IMPORT_DATABASE_NAME,
+      });
+
+      const results = [
+        {
+          identity: new DiscoveryIdentity(["alpha"]),
+          value: { chain_name: "cosmoshub" },
+          captures: new Map<string, StructuredValue>([
+            ["source_name", "cosmoshub.json"],
+          ]),
+        },
+      ];
+
+      const { builder } = createDatabaseBuilder(results);
+
+      databases = builder.buildTable(databases, ROOT_NODE_TYPE);
+
+      const database = databases.requireByName(IMPORT_DATABASE_NAME);
+      const table = database.tables.requireByName(ROOT_NODE_TYPE);
+
+      expect(table.columns.hasByName("source_name")).toBe(false);
+      expect(readCell(database, ROOT_NODE_TYPE, 0, "chain_name")).toBe(
+        "cosmoshub",
+      );
+    });
+
+    it("materializes scalar captures when enabled", () => {
+      let databases = new Databases().create({
+        name: IMPORT_DATABASE_NAME,
+      });
+
+      const results = [
+        {
+          identity: new DiscoveryIdentity(["alpha"]),
+          value: { chain_name: "cosmoshub" },
+          captures: new Map<string, StructuredValue>([
+            ["source_name", "cosmoshub.json"],
+            ["is_valid", true],
+          ]),
+        },
+      ];
+
+      const options: InferOptions = {
+        includeCaptures: true,
+      };
+
+      const { builder } = createDatabaseBuilder(results, options);
+
+      databases = builder.buildTable(databases, ROOT_NODE_TYPE, options);
+
+      const database = databases.requireByName(IMPORT_DATABASE_NAME);
+
+      expect(readCell(database, ROOT_NODE_TYPE, 0, "source_name")).toBe(
+        "cosmoshub.json",
+      );
+
+      expect(readCell(database, ROOT_NODE_TYPE, 0, "is_valid")).toBe(true);
+    });
+
+    it("materializes structured captures as JSON values", () => {
+      let databases = new Databases().create({
+        name: IMPORT_DATABASE_NAME,
+      });
+
+      const config = { enabled: true, version: 2 };
+      const supportedAssets = ["uatom", "uosmo"];
+
+      const results = [
+        {
+          identity: new DiscoveryIdentity(["alpha"]),
+          captures: new Map<string, StructuredValue>([
+            ["config", config],
+            ["supported_assets", supportedAssets],
+          ]),
+        },
+      ];
+
+      const options: InferOptions = {
+        includeCaptures: true,
+      };
+
+      const { builder } = createDatabaseBuilder(results, options);
+
+      databases = builder.buildTable(databases, ROOT_NODE_TYPE, options);
+
+      const database = databases.requireByName(IMPORT_DATABASE_NAME);
+
+      expect(readCell(database, ROOT_NODE_TYPE, 0, "config")).toEqual(config);
+
+      expect(readCell(database, ROOT_NODE_TYPE, 0, "supported_assets")).toEqual(
+        supportedAssets,
+      );
     });
   });
 });

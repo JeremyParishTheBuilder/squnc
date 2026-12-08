@@ -3,7 +3,10 @@ import {
   sqlTypeFromValue,
   type SqlType,
 } from "../../types/SqlType.js";
-import { isPrimitiveValue } from "../value/StructuredValue.js";
+import {
+  isPrimitiveValue,
+  isStructuredContainer,
+} from "../value/StructuredValue.js";
 
 export class ColumnSchema {
   constructor(
@@ -18,8 +21,8 @@ export class ColumnSchema {
       return;
     }
 
-    if (!isPrimitiveValue(value)) {
-      throw new Error(`Column '${this.name}' received a non-scalar value.`);
+    if (!isPrimitiveValue(value) && !isStructuredContainer(value)) {
+      throw new Error(`Column '${this.name}' received an unsupported value.`);
     }
 
     const observed = sqlTypeFromValue(value);

@@ -55,7 +55,7 @@ export class DatabaseBuilder {
     database = this.createTables(database, selectedTables, options);
 
     // Materialize only the DiscoveryResults for this nodeType.
-    const rowsByTable = this.materializeRows(selectedTables, nodeType);
+    const rowsByTable = this.materializeRows(selectedTables, nodeType, options);
 
     // Insert the resulting rows.
     database = this.insertRows(database, rowsByTable, options);
@@ -98,6 +98,7 @@ export class DatabaseBuilder {
   private materializeRows(
     selectedTables: readonly TableSchema[],
     nodeType: string,
+    options?: InferOptions,
   ): Map<string, RowValues[]> {
     const selectedTableNames = new Set(
       selectedTables.map((table) => table.name),
@@ -126,6 +127,7 @@ export class DatabaseBuilder {
         result.resultId,
         result.parentResultId ?? null,
         undefined,
+        options?.includeCaptures ? result.captures : undefined,
       );
     }
 
@@ -237,7 +239,7 @@ export class DatabaseBuilder {
     }
   }
 
-  build(databases: Databases): Databases {
+  public buildDatabase(databases: Databases): Databases {
     if (databases.getByName(this.databaseName)) {
       throw new Error(`Database '${this.databaseName}' already exists.`);
     }
@@ -323,6 +325,7 @@ export class DatabaseBuilder {
     resultId?: DiscoveryResultId,
     parentResultId?: DiscoveryResultId | null,
     arrayIndex?: number,
+    captures?: Map<string, StructuredValue>,
   ): void {
     const row: RowValues = new Map();
 
@@ -394,6 +397,22 @@ export class DatabaseBuilder {
     };
 
     visit(object);
+
+    if (captures) {
+      const inferredTable = this.schema.tables.get(tableName);
+
+      if (!inferredTable) {
+        throw new Error(`No inferred table '${tableName}' exists.`);
+      }
+
+      for (const [name, value] of captures) {
+        if (!inferredTable.columns.has(name)) {
+          continue;
+        }
+
+        row.set(name, value as ColumnInput);
+      }
+    }
 
     this.addRow(rowsByTable, tableName, row);
 

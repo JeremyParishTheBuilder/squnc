@@ -72,6 +72,16 @@ An `ImportInstruction` represents a named import operation with optional descrip
 
 SQL instructions provide explicit control over relational transformations, while inference instructions materialize selected discovery structures without requiring every table and column to be defined manually.
 
+Inference instructions may provide `InferOptions` to configure schema inference and database materialization.
+
+The `includeCaptures` option controls whether named Discovery captures are materialized as columns. It defaults to `false`, preserving the default behavior of inferring columns from discovered payloads only.
+
+When enabled, captures are included in both schema inference and row materialization. Capture columns are independent of the payload-property `include` and `exclude` filters. Structured captures are represented as JSON columns rather than flattened relational properties.
+
+Capture names are used directly as column names. A conflict between a capture name and a payload or reserved structural column causes inference to fail.
+
+The same options must be applied consistently during schema inference and database construction so that the constructed rows match the inferred table definition.
+
 Instructions execute in their defined order. They are not independent transactions: all instructions execute within the transaction managed by `ImportEngine`.
 
 If an instruction fails during execution, the engine records the execution error in that instruction's result, rolls back the import transaction, and marks subsequent instructions as not executed. The instruction result does not use a separate `failed` status; failure is represented by the presence of an `error`.

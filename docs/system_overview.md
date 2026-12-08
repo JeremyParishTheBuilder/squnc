@@ -38,7 +38,7 @@ The two Mapping paths are distinct operations, not a mandatory linear sequence. 
 - Declarative hierarchical discovery across supported data sources
 - Typed discovery results with parent relationships, captures, metadata, and physical identities
 - Relational staging of discovery results for SQL-based processing
-- Automatic relational schema inference from selected discovery node types
+- Automatic relational schema inference from selected discovery node types, with optional materialization of named Discovery captures as columns
 - Representation of nested objects as columns and arrays as child tables
 - Database construction and population from inferred schemas and discovery results
 - Structural identity and parent-reference metadata for inferred relational rows
@@ -75,7 +75,7 @@ The two Mapping paths are distinct operations, not a mandatory linear sequence. 
 
 - Discovery traverses hierarchical data through navigators and optional decoders, producing `DiscoveryResults`.
 - Discovery results retain payloads, metadata, captures, physical identities, and parent relationships.
-- Schema inference observes selected discovery payloads to derive relational tables, columns, types, and nullability.
+- Schema inference observes selected discovery payloads to derive relational tables, columns, types, and nullability. It can optionally materialize named Discovery captures as additional columns.
 - Database construction combines an inferred schema with discovery results to build and populate relational objects.
 - Custom Import executes ordered SQL and inference instructions against a target database. SQL instructions use the relational discovery staging source when querying discovery records. Inference instructions materialize selected discovery node types directly from in-memory `DiscoveryResults` and therefore require those results to be supplied to Import.
 - Inferred child tables use structural metadata to preserve parent relationships and array positions. Structural metadata is separate from columns inferred from source payloads.

@@ -74,7 +74,7 @@ export class MappingOrchestrator {
         databaseName,
         schemaBuilder.schema,
         this._discoveryResults!,
-      ).build(engine.transactionDatabases);
+      ).buildDatabase(engine.transactionDatabases);
 
       engine.install(updatedDatabases);
     });

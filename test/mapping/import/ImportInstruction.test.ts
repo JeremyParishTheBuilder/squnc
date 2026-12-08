@@ -68,6 +68,7 @@ describe("ImportInstruction", () => {
         exclude: ["metadata"],
         expandArrays: true,
         propertyDepth: 2,
+        includeCaptures: true,
       };
 
       const instruction = new InferInstruction({
@@ -77,6 +78,15 @@ describe("ImportInstruction", () => {
       });
 
       expect(instruction.options).toEqual(options);
+    });
+
+    it("does not include captures by default", () => {
+      const instruction = new InferInstruction({
+        name: "Infer Chains",
+        nodeType: "chainDirectory",
+      });
+
+      expect(instruction.options?.includeCaptures).toBeUndefined();
     });
 
     it("rejects an empty node type", () => {

@@ -132,9 +132,27 @@ Incompatible scalar types cause inference to fail. A column whose observations a
 
 Schema inference describes the relational structure implied by observed payloads. It does not enforce business rules or guarantee that the inferred schema represents every possible source value.
 
+### Capture Materialization
+
+Discovery results may contain named captures in addition to their discovered payloads. By default, schema inference uses the payload to determine inferred columns and does not materialize captures as relational columns.
+
+`InferOptions.includeCaptures` enables capture materialization when set to `true`. When enabled, captured values are added as columns to the inferred table for the corresponding discovery node type.
+
+Capture values are materialized independently of payload property selection. The `include` and `exclude` options apply to payload properties and do not filter capture columns.
+
+Captured scalar values are inferred using their corresponding SQL types. Structured capture values are stored as a single JSON column rather than being flattened into multiple relational columns.
+
+Captures inherited from parent discovery contexts are available to child results. When a child result defines a capture with the same name as an inherited capture, the child's value takes precedence.
+
+Capture names are used as column names; they are not automatically prefixed with the discovery node type. A capture name that conflicts with an inferred payload column or a reserved structural column causes inference to fail.
+
+When a capture is absent or null in some observed results, the corresponding inferred column must be nullable.
+
 ## Database Construction
 
 `DatabaseBuilder` constructs and populates a relational database from an inferred schema and the corresponding discovery results.
+
+`DatabaseBuilder` uses the same `InferOptions` when materializing rows. When `includeCaptures` is enabled, it writes each result's captured values into the corresponding inferred capture columns. Missing capture values are represented as `null`, subject to the inferred column's nullability.
 
 Construction includes:
 

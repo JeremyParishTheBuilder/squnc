@@ -6,6 +6,7 @@ import type { StructuredValue } from "../value/StructuredValue.js";
 import { ColumnSchema } from "./ColumnSchema.js";
 import { DatabaseSchema } from "./DatabaseSchema.js";
 import { PropertySelection } from "./PropertySelection.js";
+import type { TableSchema } from "./TableSchema.js";
 
 export class SchemaBuilder {
   readonly schema = new DatabaseSchema();
@@ -57,14 +58,31 @@ export class SchemaBuilder {
       typeof payload === "object" &&
       !Array.isArray(payload)
     ) {
-      this.flattenObject(tableName, payload as StructuredValue, columns, []);
+      this.flattenObject(table, payload as StructuredValue, columns, []);
+    }
+
+    if (this.propertySelection.includesCaptures()) {
+      const captureColumns = this.captureColumnsByTable.get(tableName);
+
+      if (captureColumns) {
+        for (const name of columns.keys()) {
+          if (captureColumns.has(name)) {
+            throw new Error(
+              `Payload column '${name}' in nodeType '${tableName}' ` +
+                "conflicts with an existing capture column.",
+            );
+          }
+        }
+      }
+
+      this.observeCaptures(result, table, columns);
     }
 
     table.observeRow(columns);
   }
 
   private flattenObject(
-    tableName: string,
+    table: TableSchema,
     value: StructuredValue,
     columns: Map<string, unknown>,
     logicalPath: readonly string[],
@@ -82,6 +100,8 @@ export class SchemaBuilder {
       path: readonly string[] = [],
       depth: number,
     ): void => {
+      const tableName = table.name;
+
       for (const [key, child] of Object.entries(object)) {
         const childPath = [...path, key];
         const logicalChildPath = [...logicalPath, ...childPath];
@@ -137,6 +157,8 @@ export class SchemaBuilder {
           continue;
         }
 
+        this.validateInferredColumnName(childPath.join("__"), table, "payload");
+
         columns.set(childPath.join("__"), child);
       }
     };
@@ -165,7 +187,7 @@ export class SchemaBuilder {
       const columns = new Map<string, unknown>();
 
       this.flattenObject(
-        tableName,
+        table,
         element as StructuredValue,
         columns,
         logicalPath,
@@ -183,5 +205,63 @@ export class SchemaBuilder {
     }
 
     table.observeRow(new Map([["value", element]]));
+  }
+
+  private readonly captureColumnsByTable = new Map<string, Set<string>>();
+
+  private observeCaptures(
+    result: DiscoveryResult,
+    table: TableSchema,
+    columns: Map<string, unknown>,
+  ): void {
+    let captureColumns = this.captureColumnsByTable.get(result.nodeType);
+
+    if (!captureColumns) {
+      captureColumns = new Set<string>();
+      this.captureColumnsByTable.set(result.nodeType, captureColumns);
+    }
+
+    for (const [name, value] of result.captures) {
+      this.validateInferredColumnName(name, table, "capture");
+
+      if (
+        (columns.has(name) || table.columns.has(name)) &&
+        !captureColumns.has(name)
+      ) {
+        throw new Error(
+          `Capture '${name}' in nodeType '${result.nodeType}' ` +
+            "conflicts with an existing inferred column.",
+        );
+      }
+
+      columns.set(name, value);
+      captureColumns.add(name);
+    }
+  }
+
+  private validateInferredColumnName(
+    name: string,
+    table: TableSchema,
+    source: "payload" | "capture",
+  ): void {
+    if (this.reservedColumnsForTable(table).has(name)) {
+      throw new Error(
+        `${source === "capture" ? "Capture" : "Payload property"} ` +
+          `'${name}' in table '${table.name}' ` +
+          "conflicts with a reserved inferred column.",
+      );
+    }
+  }
+
+  private reservedColumnsForTable(table: TableSchema): Set<string> {
+    const reserved = new Set(["identity", "resultId", "parentResultId"]);
+
+    if (table.parentTableName !== undefined) {
+      reserved.add("parentNodeType");
+      reserved.add("parentIdentity");
+      reserved.add("arrayIndex");
+    }
+
+    return reserved;
   }
 }

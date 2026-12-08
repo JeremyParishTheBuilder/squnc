@@ -54,6 +54,10 @@ export class PropertySelection {
         isPathPrefix(path, includedPath) || isPathPrefix(includedPath, path),
     );
   }
+
+  public includesCaptures(): boolean {
+    return this.options?.includeCaptures === true;
+  }
 }
 
 function isPathPrefix(

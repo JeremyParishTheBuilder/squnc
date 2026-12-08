@@ -17,6 +17,7 @@ export interface TestDiscoveryResult {
   readonly parentResultId?: number | null;
   readonly value?: StructuredValue;
   readonly nodeType?: string;
+  readonly captures?: ReadonlyMap<string, StructuredValue>;
 }
 
 export function createTestDiscoveryResults(
@@ -32,7 +33,7 @@ export function createTestDiscoveryResults(
       result.identity ?? new DiscoveryIdentity([0]),
       result.value ?? {},
       {},
-      new Map(),
+      new Map(result.captures ?? []),
     );
   }
 
@@ -45,7 +46,7 @@ export function buildImportDatabase(
 ) {
   const { builder, schemaBuilder } = createDatabaseBuilder(results, options);
 
-  const databases = builder.build(new Databases());
+  const databases = builder.buildDatabase(new Databases());
 
   return {
     database: databases.requireByName(IMPORT_DATABASE_NAME),

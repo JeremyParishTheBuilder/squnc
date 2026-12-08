@@ -68,6 +68,8 @@ Discovery is independent of relational schema and business validation.
 
 `SchemaBuilder` observes selected discovery payloads and infers relational tables, columns, SQL types, and nullability. Nested objects are flattened into columns, while arrays are represented as child tables. Object elements become rows in child tables, with their properties represented as columns. Scalar array elements are represented through a `value` column.
 
+Schema inference can optionally materialize named Discovery captures as relational columns through `InferOptions.includeCaptures`. This option defaults to disabled. When enabled, capture columns are included in both inferred schemas and the rows populated by `DatabaseBuilder`. Structured captures remain JSON values rather than being flattened into relational properties.
+
 `DatabaseBuilder` combines the inferred schema with discovery results to construct and populate a relational database. In addition to inferred payload columns, it creates structural columns needed to represent discovery identity and parent-child relationships.
 
 Structural metadata includes:
