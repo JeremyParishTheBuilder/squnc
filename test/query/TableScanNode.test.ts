@@ -7,7 +7,7 @@ import {
 } from "../utils/buildSchema.js";
 import { SQL_DECIMAL, SQL_VARCHAR } from "../../src/types/SqlType.js";
 
-describe("Query::tableScanNode", () => {
+describe("Query::TableScanNode", () => {
   it("returns alive rows from the table", () => {
     const table = buildTable()
       .createColumn(

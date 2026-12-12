@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import { TableScanNode } from "../../src/evaluation/plan/TableScanNode.js";
-import { EvaluateNode } from "../../src/evaluation/plan/EvaluateNode.js";
 import { FilterNode } from "../../src/evaluation/plan/FilterNode.js";
 import { ComparisonPredicate } from "../../src/evaluation/predicate/ComparisonPredicate.js";
 import { buildTable, createColumnTestSpec } from "../utils/buildSchema.js";
@@ -14,8 +13,9 @@ import {
 } from "../../src/semantic/expression.js";
 import { RelationScope } from "../../src/semantic/relation/RelationScope.js";
 import { relationBindingFromTable } from "../../src/semantic/relation/RelationBinding.js";
+import { ScalarProjectionNode } from "../../src/evaluation/plan/ScalarProjectionNode.js";
 
-describe("Query::evaluateNode", () => {
+describe("Query::ScalarProjectionNode", () => {
   it("evaluates expressions", () => {
     const table = buildTable()
       .createColumn(
@@ -45,7 +45,7 @@ describe("Query::evaluateNode", () => {
 
     const scope = new RelationScope([relationBindingFromTable(table)]);
 
-    const evaluate = new EvaluateNode(
+    const evaluate = new ScalarProjectionNode(
       [
         bindExpression(
           resolveExpression(new ColumnExpressionNode("id"), scope),
@@ -84,7 +84,7 @@ describe("Query::evaluateNode", () => {
 
     const scope = new RelationScope([relationBindingFromTable(table)]);
 
-    const evaluate = new EvaluateNode(
+    const evaluate = new ScalarProjectionNode(
       [
         bindExpression(
           resolveExpression(new ColumnExpressionNode("Value"), scope),
@@ -125,7 +125,7 @@ describe("Query::evaluateNode", () => {
 
     const scope = new RelationScope([relationBindingFromTable(table)]);
 
-    const evaluate = new EvaluateNode(
+    const evaluate = new ScalarProjectionNode(
       [
         bindExpression(
           resolveExpression(new ColumnExpressionNode("B"), scope),
@@ -175,7 +175,7 @@ describe("Query::evaluateNode", () => {
 
     const scope = new RelationScope([relationBindingFromTable(table)]);
 
-    const evaluate = new EvaluateNode(
+    const evaluate = new ScalarProjectionNode(
       [
         bindExpression(
           resolveExpression(new ColumnExpressionNode("Id"), scope),
@@ -212,7 +212,7 @@ describe("Query::evaluateNode", () => {
 
     const scan = new TableScanNode(table);
 
-    const evaluate = new EvaluateNode([], scan);
+    const evaluate = new ScalarProjectionNode([], scan);
 
     const rows = [...evaluate.execute()];
 
@@ -237,7 +237,7 @@ describe("Query::evaluateNode", () => {
 
     const scope = new RelationScope([relationBindingFromTable(table)]);
 
-    const evaluate = new EvaluateNode(
+    const evaluate = new ScalarProjectionNode(
       [
         bindExpression(
           resolveExpression(new ColumnExpressionNode("Id"), scope),
@@ -272,7 +272,7 @@ describe("Query::evaluateNode", () => {
 
     const scope = new RelationScope([relationBindingFromTable(table)]);
 
-    const evaluate = new EvaluateNode(
+    const evaluate = new ScalarProjectionNode(
       [
         bindExpression(
           resolveExpression(new ColumnExpressionNode("Id"), scope),
@@ -311,7 +311,7 @@ describe("Query::evaluateNode", () => {
 
     const scope = new RelationScope([relationBindingFromTable(table)]);
 
-    const evaluate = new EvaluateNode(
+    const evaluate = new ScalarProjectionNode(
       [
         bindExpression(
           resolveExpression(new ColumnExpressionNode("Value"), scope),

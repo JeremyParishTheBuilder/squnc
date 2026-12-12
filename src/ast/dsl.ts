@@ -1,5 +1,6 @@
 import { JsonValuePath } from "../mapping/value/JsonValuePath.js";
 import type { ColumnValue } from "../types/ColumnValue.js";
+import { CountExpressionNode } from "./expression/aggregate/CountExpressionNode.js";
 import { CaseBuilder } from "./expression/CaseBuilder.js";
 import { CastBuilder } from "./expression/CastBuilder.js";
 import { ColumnExpressionNode } from "./expression/ColumnExpressionNode.js";
@@ -66,12 +67,12 @@ export function table(reference: string) {
 
 // Predicates
 
-export function and(left: PredicateNode, right: PredicateNode) {
-  return new AndPredicateNode([left, right]);
+export function and(...predicates: PredicateNode[]) {
+  return new AndPredicateNode(predicates);
 }
 
-export function or(left: PredicateNode, right: PredicateNode) {
-  return new OrPredicateNode([left, right]);
+export function or(...predicates: PredicateNode[]) {
+  return new OrPredicateNode(predicates);
 }
 
 export function xor(left: PredicateNode, right: PredicateNode) {
@@ -80,4 +81,10 @@ export function xor(left: PredicateNode, right: PredicateNode) {
 
 export function not(inner: PredicateNode) {
   return new NotPredicateNode(inner);
+}
+
+// Aggregate Expressions
+
+export function count(expression: "*" | ExpressionNode | ColumnValue) {
+  return new CountExpressionNode(expression);
 }

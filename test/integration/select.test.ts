@@ -4,13 +4,40 @@ import {
   createTestPostgresSql,
   freshEngine,
 } from "../utils/engineHelpers.ts";
-import { and, col, or, table } from "../../src/ast/dsl.ts";
+import { and, col, count, or, table, val } from "../../src/ast/dsl.ts";
 import {
   SQL_DECIMAL,
   SQL_INTEGER,
   SQL_VARCHAR,
 } from "../../src/types/SqlType.ts";
 import { createTableTestSpec } from "../utils/buildSchema.ts";
+
+function createUsersWithAges(ages: (number | null)[]) {
+  const sql = createTestPostgresSql();
+
+  sql.createDatabase("DB1").execute();
+  sql.useDatabase("DB1").execute();
+
+  sql
+    .createTable(
+      ...createTableTestSpec("Users", {
+        Age: {
+          type: SQL_INTEGER,
+          nullable: true,
+        },
+      }),
+    )
+    .execute();
+
+  if (ages.length > 0) {
+    sql
+      .insertInto("Users", ["Age"])
+      .values(ages.map((age) => [age]))
+      .execute();
+  }
+
+  return sql;
+}
 
 describe("Integration::select", () => {
   it("executes select * queries end-to-end", () => {
@@ -2031,6 +2058,422 @@ describe("Integration::select", () => {
           .innerJoin(table("DB1.Profiles").as("p"))
           .on(col("DB1.u.Id").eq(col("DB1.p.UserId")))
           .fetch(),
+      ).toThrow();
+    });
+  });
+
+  describe("aggregate projections", () => {
+    it("executes COUNT(*) end-to-end", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: {
+              type: SQL_INTEGER,
+              nullable: false,
+            },
+            Name: {
+              type: SQL_VARCHAR,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
+
+      sql
+        .insertInto("Users", ["Id", "Name"])
+        .values([
+          [1, "Alice"],
+          [2, "Bob"],
+          [3, "Charlie"],
+        ])
+        .execute();
+
+      const results = sql
+        .select([count("*")])
+        .from("Users")
+        .execute();
+
+      expect(results!.rows).toEqual([
+        {
+          index: 0,
+          values: [3],
+        },
+      ]);
+    });
+
+    it("executes COUNT(*) with WHERE filtering", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Age: {
+              type: SQL_INTEGER,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
+
+      sql
+        .insertInto("Users", ["Age"])
+        .values([[10], [20], [30]])
+        .execute();
+
+      const results = sql
+        .select([count("*")])
+        .from("Users")
+        .where(col("Age").gt(15))
+        .execute();
+
+      expect(results!.rows).toEqual([
+        {
+          index: 0,
+          values: [2],
+        },
+      ]);
+    });
+
+    it("returns zero for COUNT(*) over an empty table", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: {
+              type: SQL_INTEGER,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
+
+      const results = sql
+        .select([count("*")])
+        .from("Users")
+        .execute();
+
+      expect(results!.rows).toEqual([
+        {
+          index: 0,
+          values: [0],
+        },
+      ]);
+    });
+
+    it("supports aliases on aggregate projections", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: {
+              type: SQL_INTEGER,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
+
+      sql
+        .insertInto("Users", ["Id"])
+        .values([[1], [2]])
+        .execute();
+
+      const results = sql
+        .select([count("*").as("Total")])
+        .from("Users")
+        .execute();
+
+      expect(results!.rows).toEqual([
+        {
+          index: 0,
+          values: [2],
+        },
+      ]);
+
+      expect(results!.columns).toEqual([
+        expect.objectContaining({
+          name: "Total",
+          type: SQL_INTEGER,
+          nullable: false,
+        }),
+      ]);
+    });
+
+    it("uses the aggregate name when no alias is provided", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: {
+              type: SQL_INTEGER,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
+
+      sql
+        .insertInto("Users", ["Id"])
+        .values([[1], [2]])
+        .execute();
+
+      const results = sql
+        .select([count("*")])
+        .from("Users")
+        .execute();
+
+      expect(results!.columns).toEqual([
+        expect.objectContaining({
+          name: "count",
+          type: SQL_INTEGER,
+          nullable: false,
+        }),
+      ]);
+    });
+
+    it("executes COUNT(column) end-to-end", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Age: {
+              type: SQL_INTEGER,
+              nullable: true,
+            },
+          }),
+        )
+        .execute();
+
+      sql
+        .insertInto("Users", ["Age"])
+        .values([[10], [null], [30]])
+        .execute();
+
+      const results = sql
+        .select([count(col("Age"))])
+        .from("Users")
+        .execute();
+
+      expect(results!.rows).toEqual([
+        {
+          index: 0,
+          values: [2],
+        },
+      ]);
+    });
+
+    it("executes COUNT(column) with all NULL values", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Age: {
+              type: SQL_INTEGER,
+              nullable: true,
+            },
+          }),
+        )
+        .execute();
+
+      sql
+        .insertInto("Users", ["Age"])
+        .values([[null], [null]])
+        .execute();
+
+      const results = sql
+        .select([count(col("Age"))])
+        .from("Users")
+        .execute();
+
+      expect(results!.rows).toEqual([
+        {
+          index: 0,
+          values: [0],
+        },
+      ]);
+    });
+
+    it("executes COUNT of a literal expression", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: {
+              type: SQL_INTEGER,
+              nullable: false,
+            },
+          }),
+        )
+        .execute();
+
+      sql
+        .insertInto("Users", ["Id"])
+        .values([[1], [2], [3]])
+        .execute();
+
+      const results = sql
+        .select([count("hello")])
+        .from("Users")
+        .execute();
+
+      expect(results!.rows).toEqual([
+        {
+          index: 0,
+          values: [3],
+        },
+      ]);
+    });
+
+    it("executes addition after COUNT(column)", () => {
+      const sql = createUsersWithAges([10, null, 30]);
+
+      const results = sql
+        .select([count(col("Age")).add(1)])
+        .from("Users")
+        .execute();
+
+      expect(results!.rows).toEqual([{ index: 0, values: [3] }]);
+    });
+
+    it("executes addition with COUNT(column) on the right", () => {
+      const sql = createUsersWithAges([10, null, 30]);
+
+      const results = sql
+        .select([val(1).add(count(col("Age")))])
+        .from("Users")
+        .execute();
+
+      expect(results!.rows).toEqual([{ index: 0, values: [3] }]);
+    });
+
+    it("executes subtraction with an aggregate expression", () => {
+      const sql = createUsersWithAges([10, null, 30]);
+
+      const results = sql
+        .select([count(col("Age")).subtract(1)])
+        .from("Users")
+        .execute();
+
+      expect(results!.rows).toEqual([{ index: 0, values: [1] }]);
+    });
+
+    it("executes multiplication with an aggregate expression", () => {
+      const sql = createUsersWithAges([10, null, 30]);
+
+      const results = sql
+        .select([count(col("Age")).multiply(2)])
+        .from("Users")
+        .execute();
+
+      expect(results!.rows).toEqual([{ index: 0, values: [4] }]);
+    });
+
+    it("executes division with an aggregate expression", () => {
+      const sql = createUsersWithAges([10, null, 30]);
+
+      const results = sql
+        .select([count(col("Age")).divide(2)])
+        .from("Users")
+        .execute();
+
+      expect(results!.rows).toEqual([{ index: 0, values: [1] }]);
+    });
+
+    it("executes modulo with an aggregate expression", () => {
+      const sql = createUsersWithAges([10, null, 30]);
+
+      const results = sql
+        .select([count(col("Age")).mod(2)])
+        .from("Users")
+        .execute();
+
+      expect(results!.rows).toEqual([{ index: 0, values: [0] }]);
+    });
+
+    it("executes COUNT over a computed expression", () => {
+      const sql = createUsersWithAges([10, null, 30]);
+
+      const results = sql
+        .select([count(col("Age").add(1))])
+        .from("Users")
+        .execute();
+
+      expect(results!.rows).toEqual([{ index: 0, values: [2] }]);
+    });
+
+    it("executes aggregate arithmetic over an empty table", () => {
+      const sql = createUsersWithAges([]);
+
+      const results = sql
+        .select([count(col("Age")).add(1)])
+        .from("Users")
+        .execute();
+
+      expect(results!.rows).toEqual([{ index: 0, values: [1] }]);
+    });
+
+    it("executes aggregate arithmetic with COUNT on the right over an empty table", () => {
+      const sql = createUsersWithAges([]);
+
+      const results = sql
+        .select([val(1).add(count(col("Age")))])
+        .from("Users")
+        .execute();
+
+      expect(results!.rows).toEqual([{ index: 0, values: [1] }]);
+    });
+
+    it("rejects a row-dependent scalar operand alongside an aggregate", () => {
+      const sql = createUsersWithAges([10, null, 30]);
+
+      expect(() =>
+        sql
+          .select([count(col("Age")).add(col("Age"))])
+          .from("Users")
+          .execute(),
+      ).toThrow();
+    });
+
+    it("rejects a row-dependent scalar operand after an aggregate binary expression", () => {
+      const sql = createUsersWithAges([10, null, 30]);
+
+      expect(() =>
+        sql
+          .select([count(col("Age")).add(1).add(col("Age"))])
+          .from("Users")
+          .execute(),
       ).toThrow();
     });
   });

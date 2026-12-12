@@ -10,6 +10,7 @@ import {
   assertInsertExpression,
   bindExpression,
   bindInsertExpression,
+  isRowIndependentExpression,
   resolveExpression,
 } from "./expression.js";
 import { ResolvedComparisonPredicateNode } from "../ast/predicate/ComparisonPredicateNode.js";
@@ -203,5 +204,39 @@ export function bindInsertPredicate(pred: PredicateNode): Predicate<undefined> {
 
     default:
       throw new Error(`Unknown predicate type`);
+  }
+}
+
+export function isRowIndependentPredicate(
+  pred: ResolvedPredicateNode,
+): boolean {
+  switch (pred.kind) {
+    case "comparison":
+      return (
+        isRowIndependentExpression(pred.left) &&
+        isRowIndependentExpression(pred.right)
+      );
+
+    case "and":
+    case "or":
+      return pred.predicates.every(isRowIndependentPredicate);
+
+    case "xor":
+      return (
+        isRowIndependentPredicate(pred.left) &&
+        isRowIndependentPredicate(pred.right)
+      );
+
+    case "not":
+      return isRowIndependentPredicate(pred.inner);
+
+    case "is_null":
+    case "is_not_null":
+      return isRowIndependentExpression(pred.inner);
+
+    default: {
+      const _exhaustiveCheck: never = pred;
+      throw new Error(`Unsupported predicate kind: ${pred}`);
+    }
   }
 }

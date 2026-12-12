@@ -43,7 +43,6 @@ export function isStructuredValue(value: unknown): value is StructuredValue {
   if (
     value === null ||
     typeof value === "string" ||
-    //typeof value === "number" ||
     typeof value === "boolean"
   ) {
     return true;

@@ -58,6 +58,62 @@ Expression forms include:
 
 Expressions evaluated against existing rows use `RowView` context.
 
+### Aggregate Expressions
+
+Aggregate expressions are modeled separately from scalar expressions because they consume a set of rows rather than evaluating independently against one row.
+
+The aggregate-expression model includes:
+
+- `AggregateExpressionNode` — the AST base for aggregate expressions.
+- `ResolvedAggregateExpressionNode` — the schema-resolved aggregate representation.
+- `AggregateExpression` — the executable runtime abstraction.
+- `AggregateAccumulator` — maintains aggregate state while input rows are processed.
+
+Aggregate expressions follow the same general resolution and binding progression as scalar expressions:
+
+```text
+Aggregate AST
+    -> Resolved Aggregate AST
+    -> Bound AggregateExpression
+```
+
+`resolveAggregateExpression()` resolves aggregate expressions and their scalar operands. `bindAggregateExpression()` converts the resolved representation into an executable aggregate expression.
+
+Aggregate expressions are not members of the scalar `ExpressionNode` or `ResolvedExpressionNode` hierarchies. This keeps row-based scalar evaluation separate from set-based aggregate evaluation and prevents aggregate expressions from being used as ordinary scalar operands.
+
+#### COUNT
+
+The current aggregate implementation supports:
+
+- `COUNT(*)` — counts every input row.
+- `COUNT(expression)` — counts rows for which the expression evaluates to a non-NULL value.
+
+`COUNT(expression)` accepts scalar expressions, so the argument can itself contain operations such as arithmetic, JSON extraction, or other supported scalar expression forms.
+
+Both forms return a non-nullable integer result. An empty input produces zero.
+
+#### Aggregate Expression Composition
+
+Aggregate expressions can be composed with arithmetic operations and other aggregate expressions.
+
+They can also be combined with scalar expressions that are independent of input rows. For example:
+
+```ts
+count(col("Age")).add(1);
+
+val(1).add(count(col("Age")));
+
+count(col("Age")).add(val(1).multiply(2));
+```
+
+Scalar operands outside an aggregate must be row-independent. Expressions that reference input columns outside an aggregate are rejected during semantic resolution because their values would vary across the rows being aggregated.
+
+For example, `COUNT(Age) + Age` is invalid without grouping, while `COUNT(Age) + 1` is valid.
+
+Row independence is determined recursively across scalar expressions and predicates, including binary expressions, casts, CASE expressions, and JSON expressions. SQL functions are classified according to whether their values depend on the current input row.
+
+Aggregate arithmetic uses the existing scalar arithmetic operators and follows their NULL behavior. An aggregate expression's result type reflects the operation being performed; for example, arithmetic involving a nullable aggregate result can itself be nullable.
+
 ## Tabular Expressions and Relation Scope
 
 Query sources are represented by `TabularExpressionNode` and its projection wrapper, `TabularExpressionProjection`.
@@ -126,6 +182,27 @@ Each `QueryColumn` contains `name`, `type`, and `nullable`.
 Metadata is derived from expression semantics. Projection aliases take precedence over derived names; expressions without suitable names receive generated names.
 
 Query metadata describes query output independently of physical source schema.
+
+### Aggregate Projections
+
+SELECT projections can contain aggregate expressions alongside ordinary scalar expressions, subject to aggregate-expression semantic rules.
+
+When a SELECT contains aggregate projections, semantic binding constructs an `AggregateProjectionNode` in the query plan.
+
+The node receives:
+
+- The input `PlanNode`, which produces the rows to aggregate.
+- The bound aggregate expressions to evaluate over those rows.
+
+During execution, `AggregateProjectionNode` creates an accumulator for each aggregate expression, passes each input row to the accumulators, and produces the aggregate results as one output row.
+
+The aggregate projection operates on the rows produced by its input plan. Consequently, filtering performed by an upstream plan node determines which rows contribute to the aggregate results.
+
+An aggregate projection produces exactly one result row, including when its input produces no rows. Each aggregate expression determines its result for that empty input; for example, `COUNT(*)` and `COUNT(expression)` both produce zero.
+
+Aggregate projection output is represented through the normal query-plan output contract. Its `QueryColumn` metadata describes the aggregate result names, SQL types, and nullability independently of the input table's physical columns.
+
+The current implementation does not support `GROUP BY` or grouped aggregate evaluation. It also rejects projections that mix aggregate expressions with row-dependent scalar expressions outside an aggregate.
 
 ### SELECT *
 

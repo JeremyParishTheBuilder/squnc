@@ -58,40 +58,41 @@ export type ExpressionNodeUnion =
   | JsonValueExpressionNode
   | JsonQueryExpressionNode;
 
-export function isExpressionNodeUnion(
-  expr: ExpressionNode,
-): expr is ExpressionNodeUnion {
-  switch (expr.kind) {
-    case "literal":
-    case "column":
-    case "case":
-    case "cast":
-    case "binary":
-    case "concat":
-    case "temporal":
-    case "sql_function":
-    case "json_value":
-    case "json_query":
-      return true;
+const expressionKinds = [
+  "column",
+  "literal",
+  "case",
+  "cast",
+  "binary",
+  "concat",
+  "temporal",
+  "sql_function",
+  "json_value",
+  "json_query",
+] as const;
 
-    default:
-      return false;
-  }
+type ExpressionKind = (typeof expressionKinds)[number];
+
+function isExpressionKind(kind: unknown): kind is ExpressionKind {
+  return (
+    typeof kind === "string" &&
+    (expressionKinds as readonly string[]).includes(kind)
+  );
 }
 
-export type ExpressionKind =
-  | "column"
-  | "literal"
-  | "case"
-  | "cast"
-  | "binary"
-  | "concat"
-  | "temporal"
-  | "sql_function"
-  | "json_value"
-  | "json_query";
+export function isExpressionNodeUnion(
+  value: unknown,
+): value is ExpressionNodeUnion {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "kind" in value &&
+    isExpressionKind(value.kind)
+  );
+}
 
 export interface ExpressionProjection {
+  readonly kind: "expression_projection";
   readonly expression: ExpressionNode;
   readonly alias?: string;
 }
@@ -101,6 +102,7 @@ export abstract class ExpressionNode {
 
   as(alias: string): ExpressionProjection {
     return {
+      kind: "expression_projection",
       expression: this,
       alias,
     };

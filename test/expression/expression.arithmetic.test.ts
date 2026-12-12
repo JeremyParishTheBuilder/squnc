@@ -8,6 +8,7 @@ import { BinaryExpression } from "../../src/evaluation/expression/BinaryExpressi
 import { LiteralExpression } from "../../src/evaluation/expression/LiteralExpression.ts";
 import { buildTable } from "../utils/buildSchema.ts";
 import type { RowView } from "../../src/relational/RowView.ts";
+import { createScopeFromTable } from "../utils/engineHelpers.ts";
 
 describe("Expression::arithmetic", () => {
   it("evaluates binary arithmetic", () => {
@@ -27,8 +28,10 @@ describe("Expression::arithmetic", () => {
 
     const table = buildTable();
 
-    const resolved = resolveExpression(expr, table);
-    const bound = bindExpression(resolved, table);
+    const scope = createScopeFromTable(table);
+
+    const resolved = resolveExpression(expr, scope);
+    const bound = bindExpression(resolved, scope);
 
     const rowView: RowView = { index: 0, values: [] };
 

@@ -20,7 +20,7 @@ import {
   SQL_INTEGER,
   SQL_VARCHAR,
 } from "../../src/types/SqlType.js";
-import { case_, cast, col, val } from "../../src/ast/dsl.js";
+import { case_, cast, col, count, val } from "../../src/ast/dsl.js";
 import { bindQuery } from "../../src/semantic/query.js";
 import type { ExpressionNode } from "../../src/ast/expression/ExpressionNode.js";
 
@@ -2005,6 +2005,607 @@ describe("SemanticAnalyzer::bindSelect", () => {
       expect(() => {
         bindQuery(semantic, createSelect(col("a.UserId")).createStatement());
       }).not.toThrow();
+    });
+  });
+
+  describe("aggregate projections", () => {
+    it("binds COUNT(*) correctly", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .addRows([[1], [2], [3]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([count("*")]);
+      builder.from("Users");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [3],
+        },
+      ]);
+    });
+
+    it("returns zero for COUNT(*) over an empty source", () => {
+      const users = buildTable({ name: "Users" }).createColumn(
+        createColumnTestSpec({
+          name: "Id",
+          type: SQL_INTEGER,
+          nullable: false,
+        }),
+      );
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([count("*")]);
+      builder.from("Users");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [0],
+        },
+      ]);
+    });
+
+    it("applies WHERE before evaluating COUNT(*)", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .addRows([[10], [20], [30]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([count("*")]);
+      builder.from("Users");
+      builder.where(col("Age").gt(15));
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [2],
+        },
+      ]);
+    });
+
+    it("supports aliases on aggregate projections", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .addRows([[1], [2]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([count("*").as("Total")]);
+      builder.from("Users");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect(result.columns).toEqual([
+        expect.objectContaining({
+          name: "Total",
+          nullable: false,
+        }),
+      ]);
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [2],
+        },
+      ]);
+    });
+
+    it("rejects mixed scalar and aggregate projections without GROUP BY", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .addRows([[1], [2]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([count("*"), col("Id")]);
+      builder.from("Users");
+
+      expect(() => {
+        bindSelect(semantic, builder.createStatement());
+      }).toThrow();
+    });
+
+    it("counts non-null column values", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: true,
+          }),
+        )
+        .addRows([[10], [null], [30]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([count(col("Age"))]);
+      builder.from("Users");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [2],
+        },
+      ]);
+    });
+
+    it("returns zero when all column values are null", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: true,
+          }),
+        )
+        .addRows([[null], [null]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([count(col("Age"))]);
+      builder.from("Users");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [0],
+        },
+      ]);
+    });
+
+    it("counts raw non-null literal expressions", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .addRows([[1], [2], [3]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([count("hello")]);
+      builder.from("Users");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [3],
+        },
+      ]);
+    });
+
+    it("returns zero when COUNT evaluates a null literal", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .addRows([[1], [2]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([count(null)]);
+      builder.from("Users");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [0],
+        },
+      ]);
+    });
+
+    it("rejects unknown columns inside COUNT", () => {
+      const users = buildTable({ name: "Users" }).createColumn(
+        createColumnTestSpec({
+          name: "Id",
+          type: SQL_INTEGER,
+          nullable: false,
+        }),
+      );
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([count(col("Missing"))]);
+      builder.from("Users");
+
+      expect(() => bindSelect(semantic, builder.createStatement())).toThrow(
+        /column/i,
+      );
+    });
+
+    it("counts non-null values from a computed expression", () => {
+      const table = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: true,
+          }),
+        )
+        .addRows([[10], [null], [30]]);
+
+      const database = buildDatabase({ name: "DB1" }).addTable(table);
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([count(col("Age").add(1))]);
+      builder.from("Users");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [2],
+        },
+      ]);
+    });
+
+    it("evaluates COUNT(column) followed by addition", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: true,
+          }),
+        )
+        .addRows([[10], [null], [30]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([count(col("Age")).add(1)]);
+      builder.from("Users");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [3],
+        },
+      ]);
+    });
+
+    it("evaluates addition with COUNT(column) on the right", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: true,
+          }),
+        )
+        .addRows([[10], [null], [30]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([val(1).add(count(col("Age")))]);
+      builder.from("Users");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [3],
+        },
+      ]);
+    });
+
+    it("evaluates subtraction with an aggregate expression", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: true,
+          }),
+        )
+        .addRows([[10], [null], [30]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([count(col("Age")).subtract(1)]);
+      builder.from("Users");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [1],
+        },
+      ]);
+    });
+
+    it("evaluates multiplication with an aggregate expression", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: true,
+          }),
+        )
+        .addRows([[10], [null], [30]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([count(col("Age")).multiply(2)]);
+      builder.from("Users");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [4],
+        },
+      ]);
+    });
+
+    it("evaluates division with an aggregate expression", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: true,
+          }),
+        )
+        .addRows([[10], [null], [30]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([count(col("Age")).divide(2)]);
+      builder.from("Users");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [1],
+        },
+      ]);
+    });
+
+    it("evaluates modulo with an aggregate expression", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: true,
+          }),
+        )
+        .addRows([[10], [null], [30]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([count(col("Age")).mod(2)]);
+      builder.from("Users");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [0],
+        },
+      ]);
+    });
+
+    it("evaluates aggregate binary expressions over an empty source", () => {
+      const users = buildTable({ name: "Users" }).createColumn(
+        createColumnTestSpec({
+          name: "Age",
+          type: SQL_INTEGER,
+          nullable: true,
+        }),
+      );
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([count(col("Age")).add(1)]);
+      builder.from("Users");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [1],
+        },
+      ]);
+    });
+
+    it("rejects a row-dependent scalar operand in an aggregate binary expression", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: true,
+          }),
+        )
+        .addRows([[10], [null], [30]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([count(col("Age")).add(col("Age"))]);
+      builder.from("Users");
+
+      expect(() => bindSelect(semantic, builder.createStatement())).toThrow();
+    });
+
+    it("rejects a row-dependent scalar operand after an aggregate binary expression", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: true,
+          }),
+        )
+        .addRows([[10], [null], [30]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([
+        count(col("Age")).add(1).add(col("Age")),
+      ]);
+      builder.from("Users");
+
+      expect(() => bindSelect(semantic, builder.createStatement())).toThrow();
     });
   });
 });

@@ -179,6 +179,16 @@ Query-plan metadata forms the schema contract for consumers such as `INSERT ... 
 
 Semantic analysis binds the source query into a `QueryPlan`, including its output metadata. An `InsertSelectAction` evaluates the plan and inserts the resulting rows through the relational insertion path.
 
+### Aggregate Queries
+
+The semantic layer supports aggregate expressions as a distinct expression model from scalar expressions. Aggregate expressions are resolved and bound before execution, then evaluated through accumulators over the rows produced by their input plan.
+
+`AggregateProjectionNode` performs aggregate evaluation within a query plan. It consumes the input rows, updates the aggregate accumulators, and produces one result row. This includes empty input, where aggregate-specific empty-set behavior determines the result.
+
+Aggregate projections use the standard query output metadata contract. Their `QueryColumn` metadata describes the aggregate result names, SQL types, and nullability.
+
+The current implementation supports `COUNT(*)`, `COUNT(expression)`, and arithmetic composition of aggregate expressions. Scalar expressions outside aggregates must be independent of input rows. Grouped aggregation and `GROUP BY` are not currently supported.
+
 ## DSL
 
 The DSL provides fluent builders for:

@@ -7,7 +7,7 @@ import { ColumnExpression } from "../../src/evaluation/expression/ColumnExpressi
 import { LiteralExpression } from "../../src/evaluation/expression/LiteralExpression.js";
 import { SQL_DECIMAL } from "../../src/types/SqlType.js";
 
-describe("Query::filterNode", () => {
+describe("Query::FilterNode", () => {
   it("returns rows matching the predicate", () => {
     const table = buildTable()
       .createColumn(

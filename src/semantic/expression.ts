@@ -2,11 +2,11 @@ import { BinaryExpression } from "../evaluation/expression/BinaryExpression.js";
 import { ResolvedCaseExpressionNode } from "../ast/expression/CaseExpressionNode.js";
 import { ColumnExpression } from "../evaluation/expression/ColumnExpression.js";
 import { LiteralExpression } from "../evaluation/expression/LiteralExpression.js";
-import { type RowView } from "../relational/RowView.js";
 import {
   assertInsertPredicate,
   bindInsertPredicate,
   bindPredicate,
+  isRowIndependentPredicate,
   resolvePredicate,
 } from "./predicate.js";
 import { CaseExpression } from "../evaluation/expression/CaseExpression.js";
@@ -20,7 +20,10 @@ import type { Expression } from "../evaluation/expression/Expression.js";
 import { TemporalExpression } from "../evaluation/expression/TemporalExpression.js";
 import { ResolvedConcatExpressionNode } from "../ast/expression/ConcatExpressionNode.js";
 import { ConcatExpression } from "../evaluation/expression/ConcatExpression.js";
-import { SqlFunctionExpression } from "../evaluation/expression/SqlFunctionExpression.js";
+import {
+  SqlFunctionExpression,
+  type SqlFunctionKind,
+} from "../evaluation/expression/SqlFunctionExpression.js";
 import { isColumnValue, type ColumnValue } from "../types/ColumnValue.js";
 import {
   decimal,
@@ -47,70 +50,7 @@ import { JsonValueExpression } from "../evaluation/expression/structuredValues/J
 import { JsonQueryExpression } from "../evaluation/expression/structuredValues/JsonQueryExpression.js";
 import { ResolvedJsonValueExpressionNode } from "../ast/expression/JsonValueExpressionNode.js";
 import { ResolvedJsonQueryExpressionNode } from "../ast/expression/JsonQueryExpressionNode.js";
-
-export function bindExpression(
-  expr: ResolvedExpressionNode,
-  binder: ColumnBinder,
-): Expression<RowView, ColumnValue> {
-  switch (expr.kind) {
-    case "literal":
-      return new LiteralExpression(expr.value);
-
-    case "column":
-      return new ColumnExpression(binder.requireColumnPosition(expr.column));
-
-    case "json_value":
-      return new JsonValueExpression(
-        bindExpression(expr.source, binder),
-        expr.path,
-      );
-
-    case "json_query":
-      return new JsonQueryExpression(
-        bindExpression(expr.source, binder),
-        expr.path,
-      );
-
-    case "temporal":
-      return new TemporalExpression(expr.expression);
-
-    case "sql_function":
-      return new SqlFunctionExpression(expr.function_);
-
-    case "case":
-      return new CaseExpression(
-        expr.branches.map((branch) => ({
-          when: bindPredicate(branch.when, binder),
-          then: bindExpression(branch.then, binder),
-        })),
-        expr.elseExpr ? bindExpression(expr.elseExpr, binder) : undefined,
-      );
-
-    case "cast": {
-      return new CastExpression(bindExpression(expr.expr, binder), expr.type);
-    }
-
-    case "binary": {
-      return new BinaryExpression(
-        bindExpression(expr.left, binder),
-        expr.operator,
-        bindExpression(expr.right, binder),
-      );
-    }
-
-    case "concat": {
-      return new ConcatExpression(
-        expr.expressions.map((expression) =>
-          bindExpression(expression, binder),
-        ),
-      );
-    }
-
-    default: {
-      throw new Error(`Unsupported expression kind: ${expr}`);
-    }
-  }
-}
+import type { RowView } from "../relational/RowView.js";
 
 export function resolveExpression(
   expr: ExpressionNode | ColumnValue,
@@ -188,6 +128,136 @@ export function resolveExpression(
           resolveExpression(expression, scope),
         ),
       );
+
+    default: {
+      throw new Error(`Unsupported expression kind: ${expr}`);
+    }
+  }
+}
+
+export function isRowIndependentExpression(
+  expr: ResolvedExpressionNode,
+): boolean {
+  switch (expr.kind) {
+    case "temporal":
+    case "literal":
+      return true;
+
+    case "column":
+      return false;
+
+    case "json_value":
+    case "json_query":
+      return isRowIndependentExpression(expr.source);
+
+    case "sql_function":
+      return isRowIndependentSqlFunction(expr.function_);
+
+    case "case":
+      return (
+        expr.branches.every(
+          (branch) =>
+            isRowIndependentPredicate(branch.when) &&
+            isRowIndependentExpression(branch.then),
+        ) &&
+        (!expr.elseExpr || isRowIndependentExpression(expr.elseExpr))
+      );
+
+    case "cast":
+      return isRowIndependentExpression(expr.expr);
+
+    case "binary":
+      return (
+        isRowIndependentExpression(expr.left) &&
+        isRowIndependentExpression(expr.right)
+      );
+
+    case "concat":
+      return expr.expressions.every(isRowIndependentExpression);
+
+    default: {
+      const exhaustiveCheck: never = expr;
+      throw new Error(`Unsupported expression: ${exhaustiveCheck}`);
+    }
+  }
+}
+
+export function isRowIndependentSqlFunction(
+  function_: SqlFunctionKind,
+): boolean {
+  switch (function_) {
+    case "now":
+    case "getdate":
+      return true;
+
+    default:
+      throw new Error(`Unsupported SQL Function: ${function_}`);
+  }
+}
+
+export function evaluateRowIndependentExpression(
+  expression: Expression<RowView, ColumnValue>,
+): ColumnValue {
+  return expression.evaluate(undefined as unknown as RowView);
+}
+
+export function bindExpression(
+  expr: ResolvedExpressionNode,
+  binder: ColumnBinder,
+): Expression<RowView, ColumnValue> {
+  switch (expr.kind) {
+    case "literal":
+      return new LiteralExpression(expr.value);
+
+    case "column":
+      return new ColumnExpression(binder.requireColumnPosition(expr.column));
+
+    case "json_value":
+      return new JsonValueExpression(
+        bindExpression(expr.source, binder),
+        expr.path,
+      );
+
+    case "json_query":
+      return new JsonQueryExpression(
+        bindExpression(expr.source, binder),
+        expr.path,
+      );
+
+    case "temporal":
+      return new TemporalExpression(expr.expression);
+
+    case "sql_function":
+      return new SqlFunctionExpression(expr.function_);
+
+    case "case":
+      return new CaseExpression(
+        expr.branches.map((branch) => ({
+          when: bindPredicate(branch.when, binder),
+          then: bindExpression(branch.then, binder),
+        })),
+        expr.elseExpr ? bindExpression(expr.elseExpr, binder) : undefined,
+      );
+
+    case "cast": {
+      return new CastExpression(bindExpression(expr.expr, binder), expr.type);
+    }
+
+    case "binary": {
+      return new BinaryExpression(
+        bindExpression(expr.left, binder),
+        expr.operator,
+        bindExpression(expr.right, binder),
+      );
+    }
+
+    case "concat": {
+      return new ConcatExpression(
+        expr.expressions.map((expression) =>
+          bindExpression(expression, binder),
+        ),
+      );
+    }
 
     default: {
       throw new Error(`Unsupported expression kind: ${expr}`);
@@ -505,5 +575,8 @@ export function getExpressionNullability(
 
     case "json_query":
       return true;
+
+    default:
+      throw new Error(`Unsupported expression: ${expr}`);
   }
 }
