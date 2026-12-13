@@ -181,13 +181,13 @@ Semantic analysis binds the source query into a `QueryPlan`, including its outpu
 
 ### Aggregate Queries
 
-The semantic layer supports aggregate expressions as a distinct expression model from scalar expressions. Aggregate expressions are resolved and bound before execution, then evaluated through accumulators over the rows produced by their input plan.
+The semantic layer supports aggregate expressions as a distinct model from scalar expressions. Aggregate expressions are resolved and bound before execution, then evaluated through accumulators over the rows produced by their input plan.
 
-`AggregateProjectionNode` performs aggregate evaluation within a query plan. It consumes the input rows, updates the aggregate accumulators, and produces one result row. This includes empty input, where aggregate-specific empty-set behavior determines the result.
+`AggregateProjectionNode` evaluates aggregate projections and produces one result row, including when the input is empty. Each aggregate defines its own empty-input and NULL behavior.
 
-Aggregate projections use the standard query output metadata contract. Their `QueryColumn` metadata describes the aggregate result names, SQL types, and nullability.
+The current implementation supports `COUNT(*)`, `COUNT(expression)`, `SUM(expression)`, and arithmetic composition of aggregate expressions. Scalar expressions outside aggregates must be independent of input rows. Grouped aggregation and `GROUP BY` are not currently supported.
 
-The current implementation supports `COUNT(*)`, `COUNT(expression)`, and arithmetic composition of aggregate expressions. Scalar expressions outside aggregates must be independent of input rows. Grouped aggregation and `GROUP BY` are not currently supported.
+See the Semantic Module Overview for aggregate resolution and binding details, and the Numeric Semantics document for arithmetic behavior and numeric limitations.
 
 ## DSL
 

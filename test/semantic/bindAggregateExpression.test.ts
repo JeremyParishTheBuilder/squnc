@@ -1,9 +1,16 @@
-import { describe, it, expect } from "vitest";
-import { buildTable, createColumnTestSpec } from "../utils/buildSchema.js";
-import { SQL_INTEGER } from "../../src/types/SqlType.js";
-import { RelationScope } from "../../src/semantic/relation/RelationScope.js";
-import { relationBindingFromTable } from "../../src/semantic/relation/RelationBinding.js";
-import { and, cast, col, count, not, val } from "../../src/ast/dsl.js";
+import { describe, it, expect, beforeAll } from "vitest";
+import {
+  buildTable,
+  createColumnTestSpec,
+  createScope,
+  createScopeFromTable,
+} from "../utils/buildSchema.js";
+import {
+  SQL_DECIMAL,
+  SQL_INTEGER,
+  SQL_VARCHAR,
+} from "../../src/types/SqlType.js";
+import { and, cast, col, count, not, sum, val } from "../../src/ast/dsl.js";
 import {
   bindAggregateExpression,
   getAggregateExpressionNullability,
@@ -17,448 +24,14 @@ import {
   resolveExpression,
 } from "../../src/semantic/expression.js";
 import type { SqlFunctionKind } from "../../src/evaluation/expression/SqlFunctionExpression.js";
-import { createScopeFromTable } from "../utils/engineHelpers.js";
 import type { ExpressionNode } from "../../src/ast/expression/ExpressionNode.js";
 import type { PredicateNode } from "../../src/ast/predicate/PredicateNode.js";
 import {
   isRowIndependentPredicate,
   resolvePredicate,
 } from "../../src/semantic/predicate.js";
-
-describe("SemanticAnalyzer::bindAggregateExpression", () => {
-  function createScope() {
-    const table = buildTable({ name: "Users" }).createColumn(
-      createColumnTestSpec({
-        name: "Id",
-        type: SQL_INTEGER,
-        nullable: false,
-      }),
-    );
-
-    return new RelationScope([relationBindingFromTable(table)]);
-  }
-
-  it("resolves COUNT(*)", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(count("*"), scope);
-
-    expect(resolved).toEqual({
-      kind: "count",
-      expr: "*",
-    });
-  });
-
-  it("binds a resolved COUNT(*) expression", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(count("*"), scope);
-
-    const bound = bindAggregateExpression(resolved, scope);
-
-    const accumulator = bound.createAccumulator();
-
-    accumulator.accumulate({ index: 0, values: [1] });
-    accumulator.accumulate({ index: 1, values: [2] });
-
-    expect(accumulator.result()).toBe(2);
-  });
-
-  it("returns zero for an aggregate over no rows", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(count("*"), scope);
-
-    const bound = bindAggregateExpression(resolved, scope);
-
-    const accumulator = bound.createAccumulator();
-
-    expect(accumulator.result()).toBe(0);
-  });
-
-  it("resolves the default name for COUNT(*)", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(count("*"), scope);
-
-    expect(getNameFromAggregateExpression(resolved)).toBe("count");
-  });
-
-  it("resolves the SQL type for COUNT(*)", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(count("*"), scope);
-
-    expect(sqlTypeFromAggregateExpression(resolved)).toBe(SQL_INTEGER);
-  });
-
-  it("resolves COUNT(*) as non-nullable", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(count("*"), scope);
-
-    expect(getAggregateExpressionNullability(resolved)).toBe(false);
-  });
-
-  it("resolves a column expression inside COUNT", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(count(col("Id")), scope);
-
-    expect(resolved).toMatchObject({
-      kind: "count",
-      expr: {
-        kind: "column",
-      },
-    });
-  });
-
-  it("binds a column expression inside COUNT", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(count(col("Id")), scope);
-
-    const bound = bindAggregateExpression(resolved, scope);
-    const accumulator = bound.createAccumulator();
-
-    accumulator.accumulate({ index: 0, values: [10] });
-    accumulator.accumulate({ index: 1, values: [20] });
-
-    expect(accumulator.result()).toBe(2);
-  });
-
-  it("resolves a raw literal inside COUNT", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(count("hello"), scope);
-
-    expect(resolved).toMatchObject({
-      kind: "count",
-      expr: {
-        kind: "literal",
-        value: "hello",
-      },
-    });
-  });
-
-  it("binds a raw literal inside COUNT", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(count("hello"), scope);
-
-    const bound = bindAggregateExpression(resolved, scope);
-    const accumulator = bound.createAccumulator();
-
-    accumulator.accumulate({ index: 0, values: [] });
-    accumulator.accumulate({ index: 1, values: [] });
-
-    expect(accumulator.result()).toBe(2);
-  });
-
-  it("resolves a null literal inside COUNT", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(count(null), scope);
-
-    expect(resolved).toMatchObject({
-      kind: "count",
-      expr: {
-        kind: "literal",
-        value: null,
-      },
-    });
-  });
-
-  it("rejects an unknown column inside COUNT", () => {
-    const scope = createScope();
-
-    expect(() =>
-      resolveAggregateExpression(count(col("Missing")), scope),
-    ).toThrow(/column/i);
-  });
-
-  it("resolves an aggregate binary expression with an aggregate on the left", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(count(col("Id")).add(1), scope);
-
-    expect(resolved).toMatchObject({
-      kind: "aggregate_binary",
-      left: {
-        kind: "count",
-        expr: {
-          kind: "column",
-        },
-      },
-      operator: "add",
-      right: {
-        kind: "literal",
-        value: 1,
-      },
-    });
-  });
-
-  it("resolves an aggregate binary expression with an aggregate on the right", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(
-      val(1).add(count(col("Id"))),
-      scope,
-    );
-
-    expect(resolved).toMatchObject({
-      kind: "aggregate_binary",
-      left: {
-        kind: "literal",
-        value: 1,
-      },
-      operator: "add",
-      right: {
-        kind: "count",
-        expr: {
-          kind: "column",
-        },
-      },
-    });
-  });
-
-  it("binds an aggregate binary expression", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(count(col("Id")).add(1), scope);
-
-    const bound = bindAggregateExpression(resolved, scope);
-    const accumulator = bound.createAccumulator();
-
-    accumulator.accumulate({ index: 0, values: [10] });
-    accumulator.accumulate({ index: 1, values: [20] });
-
-    expect(accumulator.result()).toBe(3);
-  });
-
-  it("binds an aggregate binary expression with the aggregate on the right", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(
-      val(1).add(count(col("Id"))),
-      scope,
-    );
-
-    const bound = bindAggregateExpression(resolved, scope);
-    const accumulator = bound.createAccumulator();
-
-    accumulator.accumulate({ index: 0, values: [10] });
-    accumulator.accumulate({ index: 1, values: [20] });
-
-    expect(accumulator.result()).toBe(3);
-  });
-
-  it("binds a numeric literal alongside an aggregate", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(count(col("Id")).add(1), scope);
-
-    const bound = bindAggregateExpression(resolved, scope);
-    const accumulator = bound.createAccumulator();
-
-    accumulator.accumulate({ index: 0, values: [10] });
-    accumulator.accumulate({ index: 1, values: [20] });
-
-    expect(accumulator.result()).toBe(3);
-  });
-
-  it("binds a casted numeric expression alongside an aggregate", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(
-      count(col("Id")).add(cast("1").as(SQL_INTEGER)),
-      scope,
-    );
-
-    const bound = bindAggregateExpression(resolved, scope);
-    const accumulator = bound.createAccumulator();
-
-    accumulator.accumulate({ index: 0, values: [10] });
-    accumulator.accumulate({ index: 1, values: [20] });
-
-    expect(accumulator.result()).toBe(3);
-  });
-
-  it("binds a row-independent binary expression alongside an aggregate", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(
-      count(col("Id")).add(val(1).multiply(2)),
-      scope,
-    );
-
-    const bound = bindAggregateExpression(resolved, scope);
-    const accumulator = bound.createAccumulator();
-
-    accumulator.accumulate({ index: 0, values: [10] });
-    accumulator.accumulate({ index: 1, values: [20] });
-
-    expect(accumulator.result()).toBe(4);
-  });
-
-  it("allows a null scalar operand alongside an aggregate", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(
-      count(col("Id")).add(null),
-      scope,
-    );
-
-    const bound = bindAggregateExpression(resolved, scope);
-    const accumulator = bound.createAccumulator();
-
-    accumulator.accumulate({ index: 0, values: [10] });
-    accumulator.accumulate({ index: 1, values: [20] });
-
-    expect(accumulator.result()).toBeNull();
-  });
-
-  it("rejects a row-dependent scalar operand alongside an aggregate", () => {
-    const scope = createScope();
-
-    expect(() =>
-      resolveAggregateExpression(count(col("Id")).add(col("Id")), scope),
-    ).toThrow(/row-independent/i);
-  });
-
-  it("rejects a nonnumeric scalar expression alongside an aggregate", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(
-      count(col("Id")).add("hello"),
-      scope,
-    );
-
-    expect(() => bindAggregateExpression(resolved, scope)).toThrow(/numeric/i);
-  });
-
-  it("binds a numeric literal alongside an aggregate", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(count(col("Id")).add(1), scope);
-
-    const bound = bindAggregateExpression(resolved, scope);
-    const accumulator = bound.createAccumulator();
-
-    accumulator.accumulate({ index: 0, values: [10] });
-    accumulator.accumulate({ index: 1, values: [20] });
-
-    expect(accumulator.result()).toBe(3);
-  });
-
-  it("binds a casted numeric expression alongside an aggregate", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(
-      count(col("Id")).add(cast("1").as(SQL_INTEGER)),
-      scope,
-    );
-
-    const bound = bindAggregateExpression(resolved, scope);
-    const accumulator = bound.createAccumulator();
-
-    accumulator.accumulate({ index: 0, values: [10] });
-    accumulator.accumulate({ index: 1, values: [20] });
-
-    expect(accumulator.result()).toBe(3);
-  });
-
-  it("binds a row-independent binary expression alongside an aggregate", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(
-      count(col("Id")).add(val(1).multiply(2)),
-      scope,
-    );
-
-    const bound = bindAggregateExpression(resolved, scope);
-    const accumulator = bound.createAccumulator();
-
-    accumulator.accumulate({ index: 0, values: [10] });
-    accumulator.accumulate({ index: 1, values: [20] });
-
-    expect(accumulator.result()).toBe(4);
-  });
-
-  it("rejects a nonnumeric scalar operand", () => {
-    const scope = createScope();
-
-    const resolved = resolveAggregateExpression(
-      count(col("Id")).add("hello"),
-      scope,
-    );
-
-    expect(() => bindAggregateExpression(resolved, scope)).toThrow(/numeric/i);
-  });
-
-  it("binds a numeric literal alongside an aggregate", () => {
-    const scope = createScope();
-    const resolved = resolveAggregateExpression(count(col("Id")).add(1), scope);
-
-    const bound = bindAggregateExpression(resolved, scope);
-    const accumulator = bound.createAccumulator();
-
-    accumulator.accumulate({ index: 0, values: [10] });
-    accumulator.accumulate({ index: 1, values: [20] });
-
-    expect(accumulator.result()).toBe(3);
-  });
-
-  it("binds a casted numeric expression alongside an aggregate", () => {
-    const scope = createScope();
-    const resolved = resolveAggregateExpression(
-      count(col("Id")).add(cast("1").as(SQL_INTEGER)),
-      scope,
-    );
-
-    const bound = bindAggregateExpression(resolved, scope);
-    const accumulator = bound.createAccumulator();
-
-    accumulator.accumulate({ index: 0, values: [10] });
-    accumulator.accumulate({ index: 1, values: [20] });
-
-    expect(accumulator.result()).toBe(3);
-  });
-
-  it("binds a row-independent binary expression alongside an aggregate", () => {
-    const scope = createScope();
-    const resolved = resolveAggregateExpression(
-      count(col("Id")).add(val(1).multiply(2)),
-      scope,
-    );
-
-    const bound = bindAggregateExpression(resolved, scope);
-    const accumulator = bound.createAccumulator();
-
-    accumulator.accumulate({ index: 0, values: [10] });
-    accumulator.accumulate({ index: 1, values: [20] });
-
-    expect(accumulator.result()).toBe(4);
-  });
-
-  it("rejects a row-dependent scalar operand", () => {
-    const scope = createScope();
-
-    expect(() =>
-      resolveAggregateExpression(count(col("Id")).add(col("Id")), scope),
-    ).toThrow(/row-independent/i);
-  });
-
-  it("rejects a nonnumeric scalar operand", () => {
-    const scope = createScope();
-    const resolved = resolveAggregateExpression(
-      count(col("Id")).add("hello"),
-      scope,
-    );
-
-    expect(() => bindAggregateExpression(resolved, scope)).toThrow(/numeric/i);
-  });
-});
+import type { RelationScope } from "../../src/semantic/relation/RelationScope.js";
+import type { Table } from "../../src/relational/Table.js";
 
 describe("isRowIndependentSqlFunction", () => {
   it("returns true for NOW", () => {
@@ -545,5 +118,597 @@ describe("isRowIndependentPredicate", () => {
 
   it("recognizes NOT predicates as row-independent when their inner predicate is", () => {
     expect(check(not(val(1).eq(1)))).toBe(true);
+  });
+});
+
+describe("SemanticAnalyzer::bindAggregateExpression", () => {
+  describe("count()", () => {
+    it("resolves COUNT(*)", () => {
+      const scope = createScope();
+
+      const resolved = resolveAggregateExpression(count("*"), scope);
+
+      expect(resolved).toEqual({
+        kind: "count",
+        expr: "*",
+      });
+    });
+
+    it("binds a resolved COUNT(*) expression", () => {
+      const scope = createScope();
+
+      const resolved = resolveAggregateExpression(count("*"), scope);
+
+      const bound = bindAggregateExpression(resolved, scope);
+
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [1] });
+      accumulator.accumulate({ index: 1, values: [2] });
+
+      expect(accumulator.result()).toBe(2);
+    });
+
+    it("returns zero for an aggregate over no rows", () => {
+      const scope = createScope();
+
+      const resolved = resolveAggregateExpression(count("*"), scope);
+
+      const bound = bindAggregateExpression(resolved, scope);
+
+      const accumulator = bound.createAccumulator();
+
+      expect(accumulator.result()).toBe(0);
+    });
+
+    it("resolves the default name for COUNT(*)", () => {
+      const scope = createScope();
+
+      const resolved = resolveAggregateExpression(count("*"), scope);
+
+      expect(getNameFromAggregateExpression(resolved)).toBe("count(*)");
+    });
+
+    it("resolves the SQL type for COUNT(*)", () => {
+      const scope = createScope();
+
+      const resolved = resolveAggregateExpression(count("*"), scope);
+
+      expect(sqlTypeFromAggregateExpression(resolved)).toBe(SQL_INTEGER);
+    });
+
+    it("resolves COUNT(*) as non-nullable", () => {
+      const scope = createScope();
+
+      const resolved = resolveAggregateExpression(count("*"), scope);
+
+      expect(getAggregateExpressionNullability(resolved)).toBe(false);
+    });
+
+    it("resolves a column expression inside COUNT", () => {
+      const scope = createScope();
+
+      const resolved = resolveAggregateExpression(count(col("Id")), scope);
+
+      expect(resolved).toMatchObject({
+        kind: "count",
+        expr: {
+          kind: "column",
+        },
+      });
+    });
+
+    it("binds a column expression inside COUNT", () => {
+      const scope = createScope();
+
+      const resolved = resolveAggregateExpression(count(col("Id")), scope);
+
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [10] });
+      accumulator.accumulate({ index: 1, values: [20] });
+
+      expect(accumulator.result()).toBe(2);
+    });
+
+    it("resolves a raw literal inside COUNT", () => {
+      const scope = createScope();
+
+      const resolved = resolveAggregateExpression(count("hello"), scope);
+
+      expect(resolved).toMatchObject({
+        kind: "count",
+        expr: {
+          kind: "literal",
+          value: "hello",
+        },
+      });
+    });
+
+    it("binds a raw literal inside COUNT", () => {
+      const scope = createScope();
+
+      const resolved = resolveAggregateExpression(count("hello"), scope);
+
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [] });
+      accumulator.accumulate({ index: 1, values: [] });
+
+      expect(accumulator.result()).toBe(2);
+    });
+
+    it("resolves a null literal inside COUNT", () => {
+      const scope = createScope();
+
+      const resolved = resolveAggregateExpression(count(null), scope);
+
+      expect(resolved).toMatchObject({
+        kind: "count",
+        expr: {
+          kind: "literal",
+          value: null,
+        },
+      });
+    });
+
+    it("rejects an unknown column inside COUNT", () => {
+      const scope = createScope();
+
+      expect(() =>
+        resolveAggregateExpression(count(col("Missing")), scope),
+      ).toThrow(/column/i);
+    });
+
+    it("resolves an aggregate binary expression with an aggregate on the left", () => {
+      const scope = createScope();
+
+      const resolved = resolveAggregateExpression(
+        count(col("Id")).add(1),
+        scope,
+      );
+
+      expect(resolved).toMatchObject({
+        kind: "aggregate_binary",
+        left: {
+          kind: "count",
+          expr: {
+            kind: "column",
+          },
+        },
+        operator: "add",
+        right: {
+          kind: "literal",
+          value: 1,
+        },
+      });
+    });
+
+    it("resolves an aggregate binary expression with an aggregate on the right", () => {
+      const scope = createScope();
+
+      const resolved = resolveAggregateExpression(
+        val(1).add(count(col("Id"))),
+        scope,
+      );
+
+      expect(resolved).toMatchObject({
+        kind: "aggregate_binary",
+        left: {
+          kind: "literal",
+          value: 1,
+        },
+        operator: "add",
+        right: {
+          kind: "count",
+          expr: {
+            kind: "column",
+          },
+        },
+      });
+    });
+
+    it("binds an aggregate binary expression", () => {
+      const scope = createScope();
+
+      const resolved = resolveAggregateExpression(
+        count(col("Id")).add(1),
+        scope,
+      );
+
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [10] });
+      accumulator.accumulate({ index: 1, values: [20] });
+
+      expect(accumulator.result()).toBe(3);
+    });
+
+    it("binds an aggregate binary expression with the aggregate on the right", () => {
+      const scope = createScope();
+
+      const resolved = resolveAggregateExpression(
+        val(1).add(count(col("Id"))),
+        scope,
+      );
+
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [10] });
+      accumulator.accumulate({ index: 1, values: [20] });
+
+      expect(accumulator.result()).toBe(3);
+    });
+
+    it("binds a numeric literal alongside an aggregate", () => {
+      const scope = createScope();
+
+      const resolved = resolveAggregateExpression(
+        count(col("Id")).add(1),
+        scope,
+      );
+
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [10] });
+      accumulator.accumulate({ index: 1, values: [20] });
+
+      expect(accumulator.result()).toBe(3);
+    });
+
+    it("binds a casted numeric expression alongside an aggregate", () => {
+      const scope = createScope();
+
+      const resolved = resolveAggregateExpression(
+        count(col("Id")).add(cast("1").as(SQL_INTEGER)),
+        scope,
+      );
+
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [10] });
+      accumulator.accumulate({ index: 1, values: [20] });
+
+      expect(accumulator.result()).toBe(3);
+    });
+
+    it("binds a row-independent binary expression alongside an aggregate", () => {
+      const scope = createScope();
+
+      const resolved = resolveAggregateExpression(
+        count(col("Id")).add(val(1).multiply(2)),
+        scope,
+      );
+
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [10] });
+      accumulator.accumulate({ index: 1, values: [20] });
+
+      expect(accumulator.result()).toBe(4);
+    });
+
+    it("allows a null scalar operand alongside an aggregate", () => {
+      const scope = createScope();
+
+      const resolved = resolveAggregateExpression(
+        count(col("Id")).add(null),
+        scope,
+      );
+
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [10] });
+      accumulator.accumulate({ index: 1, values: [20] });
+
+      expect(accumulator.result()).toBeNull();
+    });
+
+    it("rejects a row-dependent scalar operand alongside an aggregate", () => {
+      const scope = createScope();
+
+      expect(() =>
+        resolveAggregateExpression(count(col("Id")).add(col("Id")), scope),
+      ).toThrow(/row-independent/i);
+    });
+
+    it("rejects a nonnumeric scalar expression alongside an aggregate", () => {
+      const scope = createScope();
+
+      expect(() =>
+        resolveAggregateExpression(count(col("Id")).add("hello"), scope),
+      ).toThrow(/numeric/i);
+    });
+
+    it("binds a numeric literal alongside an aggregate", () => {
+      const scope = createScope();
+
+      const resolved = resolveAggregateExpression(
+        count(col("Id")).add(1),
+        scope,
+      );
+
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [10] });
+      accumulator.accumulate({ index: 1, values: [20] });
+
+      expect(accumulator.result()).toBe(3);
+    });
+
+    it("binds a casted numeric expression alongside an aggregate", () => {
+      const scope = createScope();
+
+      const resolved = resolveAggregateExpression(
+        count(col("Id")).add(cast("1").as(SQL_INTEGER)),
+        scope,
+      );
+
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [10] });
+      accumulator.accumulate({ index: 1, values: [20] });
+
+      expect(accumulator.result()).toBe(3);
+    });
+
+    it("binds a row-independent binary expression alongside an aggregate", () => {
+      const scope = createScope();
+
+      const resolved = resolveAggregateExpression(
+        count(col("Id")).add(val(1).multiply(2)),
+        scope,
+      );
+
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [10] });
+      accumulator.accumulate({ index: 1, values: [20] });
+
+      expect(accumulator.result()).toBe(4);
+    });
+
+    it("rejects a nonnumeric scalar operand", () => {
+      const scope = createScope();
+
+      expect(() =>
+        resolveAggregateExpression(count(col("Id")).add("hello"), scope),
+      ).toThrow(/numeric/i);
+    });
+
+    it("binds a numeric literal alongside an aggregate", () => {
+      const scope = createScope();
+      const resolved = resolveAggregateExpression(
+        count(col("Id")).add(1),
+        scope,
+      );
+
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [10] });
+      accumulator.accumulate({ index: 1, values: [20] });
+
+      expect(accumulator.result()).toBe(3);
+    });
+
+    it("binds a casted numeric expression alongside an aggregate", () => {
+      const scope = createScope();
+      const resolved = resolveAggregateExpression(
+        count(col("Id")).add(cast("1").as(SQL_INTEGER)),
+        scope,
+      );
+
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [10] });
+      accumulator.accumulate({ index: 1, values: [20] });
+
+      expect(accumulator.result()).toBe(3);
+    });
+
+    it("binds a row-independent binary expression alongside an aggregate", () => {
+      const scope = createScope();
+      const resolved = resolveAggregateExpression(
+        count(col("Id")).add(val(1).multiply(2)),
+        scope,
+      );
+
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [10] });
+      accumulator.accumulate({ index: 1, values: [20] });
+
+      expect(accumulator.result()).toBe(4);
+    });
+
+    it("rejects a row-dependent scalar operand", () => {
+      const scope = createScope();
+
+      expect(() =>
+        resolveAggregateExpression(count(col("Id")).add(col("Id")), scope),
+      ).toThrow(/row-independent/i);
+    });
+  });
+
+  describe("sum()", () => {
+    let scope: RelationScope;
+    let table: Table;
+
+    beforeAll(() => {
+      table = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Id",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Amount",
+            type: SQL_DECIMAL,
+            nullable: true,
+          }),
+        );
+
+      scope = createScopeFromTable(table);
+    });
+
+    it("accumulates positive integers", () => {
+      const resolved = resolveAggregateExpression(sum(col("Amount")), scope);
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [1, 10] });
+      accumulator.accumulate({ index: 1, values: [2, 25] });
+
+      expect(accumulator.result()).toBe(35);
+    });
+
+    it("accumulates negative integers", () => {
+      const resolved = resolveAggregateExpression(sum(col("Amount")), scope);
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [1, -10] });
+      accumulator.accumulate({ index: 1, values: [2, -5] });
+      accumulator.accumulate({ index: 2, values: [3, 3] });
+
+      expect(accumulator.result()).toBe(-12);
+    });
+
+    it("accumulates decimal values", () => {
+      const resolved = resolveAggregateExpression(sum(col("Amount")), scope);
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [1, 12.5] });
+      accumulator.accumulate({ index: 1, values: [2, 7.25] });
+
+      expect(accumulator.result()).toBeCloseTo(19.75);
+    });
+
+    it("ignores NULL values when non-NULL values are present", () => {
+      const resolved = resolveAggregateExpression(sum(col("Amount")), scope);
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [1, 10] });
+      accumulator.accumulate({ index: 1, values: [2, null] });
+      accumulator.accumulate({ index: 2, values: [3, 20] });
+
+      expect(accumulator.result()).toBe(30);
+    });
+
+    it("returns NULL when all values are NULL", () => {
+      const resolved = resolveAggregateExpression(sum(col("Amount")), scope);
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [1, null] });
+      accumulator.accumulate({ index: 1, values: [2, null] });
+
+      expect(accumulator.result()).toBeNull();
+    });
+
+    it("returns NULL on empty input", () => {
+      const resolved = resolveAggregateExpression(sum(col("Amount")), scope);
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      expect(accumulator.result()).toBeNull();
+    });
+
+    it("rejects unsupported input types during resolution or binding", () => {
+      const tableWithName = table.createColumn(
+        createColumnTestSpec({
+          name: "Name",
+          type: SQL_VARCHAR,
+          nullable: true,
+        }),
+      );
+
+      const scope = createScopeFromTable(tableWithName);
+
+      expect(() =>
+        bindAggregateExpression(
+          resolveAggregateExpression(sum(col("Name")), scope),
+          scope,
+        ),
+      ).toThrow(/numeric|type/i);
+    });
+
+    it("composes sum() with arithmetic and independent accumulators", () => {
+      const sumResolved = resolveAggregateExpression(sum(col("Amount")), scope);
+      const countResolved = resolveAggregateExpression(count(col("Id")), scope);
+      const scaledResolved = resolveAggregateExpression(
+        sum(col("Amount")).multiply(2),
+        scope,
+      );
+
+      const sumAcc = bindAggregateExpression(
+        sumResolved,
+        scope,
+      ).createAccumulator();
+      const countAcc = bindAggregateExpression(
+        countResolved,
+        scope,
+      ).createAccumulator();
+      const scaledAcc = bindAggregateExpression(
+        scaledResolved,
+        scope,
+      ).createAccumulator();
+
+      for (const row of [
+        { index: 0, values: [1, 10] },
+        { index: 1, values: [2, null] },
+        { index: 2, values: [3, 5] },
+      ]) {
+        sumAcc.accumulate(row);
+        countAcc.accumulate(row);
+        scaledAcc.accumulate(row);
+      }
+
+      expect(sumAcc.result()).toBe(15);
+      expect(countAcc.result()).toBe(3);
+      expect(scaledAcc.result()).toBe(30);
+    });
+
+    it("rejects untyped NULL in SUM", () => {
+      expect(() =>
+        bindAggregateExpression(
+          resolveAggregateExpression(sum(val(null)), scope),
+          scope,
+        ),
+      ).toThrow();
+    });
+
+    it("accepts explicitly typed NULL via CAST in SUM and returns null", () => {
+      const resolved = resolveAggregateExpression(
+        sum(cast(val(null)).as(SQL_INTEGER)),
+        scope,
+      );
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [1, null] });
+      accumulator.accumulate({ index: 1, values: [2, null] });
+
+      expect(accumulator.result()).toBeNull();
+    });
   });
 });

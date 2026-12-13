@@ -4,7 +4,7 @@ import {
   createTestPostgresSql,
   freshEngine,
 } from "../utils/engineHelpers.ts";
-import { and, col, count, or, table, val } from "../../src/ast/dsl.ts";
+import { and, col, count, or, sum, table, val } from "../../src/ast/dsl.ts";
 import {
   SQL_DECIMAL,
   SQL_INTEGER,
@@ -2244,7 +2244,7 @@ describe("Integration::select", () => {
 
       expect(results!.columns).toEqual([
         expect.objectContaining({
-          name: "count",
+          name: "count(*)",
           type: SQL_INTEGER,
           nullable: false,
         }),
@@ -2475,6 +2475,310 @@ describe("Integration::select", () => {
           .from("Users")
           .execute(),
       ).toThrow();
+    });
+
+    it("executes SUM over positive, negative, and NULL values end-to-end", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: { type: SQL_INTEGER, nullable: false },
+            Age: { type: SQL_INTEGER, nullable: true },
+          }),
+        )
+        .execute();
+
+      sql
+        .insertInto("Users", ["Id", "Age"])
+        .values([
+          [1, 10],
+          [2, -4],
+          [3, null],
+          [4, 14],
+        ])
+        .execute();
+
+      const result = sql
+        .select([sum(col("Age"))])
+        .from("Users")
+        .execute();
+
+      expect(result!.rows).toEqual([{ index: 0, values: [20] }]);
+    });
+
+    it("executes SUM with WHERE filtering", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: { type: SQL_INTEGER, nullable: false },
+            Age: { type: SQL_INTEGER, nullable: true },
+          }),
+        )
+        .execute();
+
+      sql
+        .insertInto("Users", ["Id", "Age"])
+        .values([
+          [1, 10],
+          [2, 20],
+          [3, 30],
+          [4, 40],
+        ])
+        .execute();
+
+      const result = sql
+        .select([sum(col("Age"))])
+        .from("Users")
+        .where(col("Age").gte(20))
+        .execute();
+
+      expect(result!.rows).toEqual([{ index: 0, values: [90] }]);
+    });
+
+    it("returns null for SUM when all values are NULL", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: { type: SQL_INTEGER, nullable: false },
+            Age: { type: SQL_INTEGER, nullable: true },
+          }),
+        )
+        .execute();
+
+      sql
+        .insertInto("Users", ["Id", "Age"])
+        .values([
+          [1, null],
+          [2, null],
+        ])
+        .execute();
+
+      const result = sql
+        .select([sum(col("Age"))])
+        .from("Users")
+        .execute();
+
+      expect(result!.rows).toEqual([{ index: 0, values: [null] }]);
+    });
+
+    it("returns null for SUM over an empty table", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: { type: SQL_INTEGER, nullable: false },
+            Age: { type: SQL_INTEGER, nullable: true },
+          }),
+        )
+        .execute();
+
+      const result = sql
+        .select([sum(col("Age"))])
+        .from("Users")
+        .execute();
+
+      expect(result!.rows).toEqual([{ index: 0, values: [null] }]);
+    });
+
+    it("executes arithmetic composed with SUM", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: { type: SQL_INTEGER, nullable: false },
+            Age: { type: SQL_INTEGER, nullable: true },
+          }),
+        )
+        .execute();
+
+      sql
+        .insertInto("Users", ["Id", "Age"])
+        .values([
+          [1, 10],
+          [2, null],
+          [3, 30],
+        ])
+        .execute();
+
+      const result = sql
+        .select([sum(col("Age")).divide(2).add(5)])
+        .from("Users")
+        .execute();
+
+      expect(result!.rows).toEqual([{ index: 0, values: [25] }]);
+    });
+
+    it("evaluates multiple SUM expressions and COUNT independently with column metadata", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: { type: SQL_INTEGER, nullable: false },
+            Age: { type: SQL_INTEGER, nullable: true },
+          }),
+        )
+        .execute();
+
+      sql
+        .insertInto("Users", ["Id", "Age"])
+        .values([
+          [1, 10],
+          [2, null],
+          [3, 30],
+        ])
+        .execute();
+
+      const result = sql
+        .select([
+          sum(col("Age")).as("age_sum"),
+          sum(col("Age").multiply(2)).as("double_sum"),
+          count(col("Age")).as("age_count"),
+        ])
+        .from("Users")
+        .execute();
+
+      expect(result!.rows).toEqual([{ index: 0, values: [40, 80, 2] }]);
+      expect(result!.columns).toMatchObject([
+        { name: "age_sum", type: SQL_INTEGER, nullable: true },
+        { name: "double_sum", type: SQL_INTEGER, nullable: true },
+        { name: "age_count", type: SQL_INTEGER, nullable: false },
+      ]);
+    });
+
+    it("rejects SUM on a non-numeric column end-to-end", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql
+        .createTable(
+          ...createTableTestSpec("Users", {
+            Id: { type: SQL_INTEGER, nullable: false },
+            Name: { type: SQL_VARCHAR, nullable: false },
+          }),
+        )
+        .execute();
+
+      sql
+        .insertInto("Users", ["Id", "Name"])
+        .values([[1, "Alice"]])
+        .execute();
+
+      expect(() =>
+        sql
+          .select([sum(col("Name"))])
+          .from("Users")
+          .execute(),
+      ).toThrow();
+    });
+
+    it("executes SUM over a multi-column computed expression end-to-end", () => {
+      const sql = createTestPostgresSql();
+
+      sql.createDatabase("DB1").execute();
+      sql.useDatabase("DB1").execute();
+
+      sql
+        .createTable(
+          ...createTableTestSpec("Orders", {
+            Id: { type: SQL_INTEGER, nullable: false },
+            Price: { type: SQL_INTEGER, nullable: true },
+            Quantity: { type: SQL_INTEGER, nullable: true },
+          }),
+        )
+        .execute();
+
+      sql
+        .insertInto("Orders", ["Id", "Price", "Quantity"])
+        .values([
+          [1, 10, 2],
+          [2, 5, null],
+          [3, 4, 3],
+        ])
+        .execute();
+
+      const result = sql
+        .select([sum(col("Price").multiply(col("Quantity"))).as("line_total")])
+        .from("Orders")
+        .execute();
+
+      expect(result!.rows).toEqual([{ index: 0, values: [32] }]);
+    });
+
+    it("propagates NULL when adding NULL to SUM on either side", () => {
+      const sql = createUsersWithAges([10, 20]);
+
+      const leftNull = sql
+        .select([
+          val(null)
+            .add(sum(col("Age")))
+            .as("left_null"),
+        ])
+        .from("Users")
+        .execute();
+
+      const rightNull = sql
+        .select([sum(col("Age")).add(val(null)).as("right_null")])
+        .from("Users")
+        .execute();
+
+      expect(leftNull!.rows).toEqual([{ index: 0, values: [null] }]);
+      expect(leftNull!.columns).toMatchObject([{ nullable: true }]);
+
+      expect(rightNull!.rows).toEqual([{ index: 0, values: [null] }]);
+      expect(rightNull!.columns).toMatchObject([{ nullable: true }]);
+    });
+
+    it("returns a single null row when WHERE filters out all rows for SUM", () => {
+      const sql = createUsersWithAges([10, 20, 30]);
+
+      const result = sql
+        .select([sum(col("Age"))])
+        .from("Users")
+        .where(col("Age").gt(100))
+        .execute();
+
+      expect(result!.rows).toEqual([{ index: 0, values: [null] }]);
+    });
+
+    it("uses explicit alias for SUM output column name", () => {
+      const sql = createUsersWithAges([10, 20]);
+
+      const result = sql
+        .select([sum(col("Age")).as("total_age")])
+        .from("Users")
+        .execute();
+
+      expect(result!.columns).toMatchObject([
+        { name: "total_age", nullable: true },
+      ]);
     });
   });
 });

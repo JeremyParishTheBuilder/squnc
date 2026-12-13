@@ -1,7 +1,14 @@
 import type { BinaryOperator } from "../../../ast/expression/BinaryExpressionNode.js";
 import type { RowView } from "../../../relational/RowView.js";
 import type { ColumnValue } from "../../../types/ColumnValue.js";
-import { assertIsNumber } from "../../utility/assertIsNumber.js";
+import { assertIsNumber } from "../../utility/numericAssertion.js";
+import {
+  safeAdd,
+  safeDivide,
+  safeModulo,
+  safeMultiply,
+  safeSubtract,
+} from "../../utility/safeNumericOperations.js";
 import type {
   AggregateAccumulator,
   AggregateExpression,
@@ -80,15 +87,15 @@ export class BinaryAggregateAccumulator implements AggregateAccumulator<
 
     switch (this.operator) {
       case "add":
-        return leftResult + rightResult;
+        return safeAdd(leftResult, rightResult);
       case "subtract":
-        return leftResult - rightResult;
+        return safeSubtract(leftResult, rightResult);
       case "multiply":
-        return leftResult * rightResult;
+        return safeMultiply(leftResult, rightResult);
       case "divide":
-        return leftResult / rightResult;
+        return safeDivide(leftResult, rightResult);
       case "mod":
-        return leftResult % rightResult;
+        return safeModulo(leftResult, rightResult);
 
       default:
         throw new Error(`Unsupported operator: ${this.operator}`);

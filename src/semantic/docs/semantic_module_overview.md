@@ -44,75 +44,13 @@ AST construction does not require a schema; semantic resolution does.
 
 ## Expressions
 
-Expression forms include:
+Semantic resolves and binds scalar and aggregate expressions into executable representations.
 
-- Column references
-- Binary expressions
-- CASE
-- Concatenation
-- CAST
-- Temporal expressions
-- SQL functions
-- JSON extraction
-- DEFAULT and other special values
+Scalar expressions are resolved against the active schema and evaluated against their applicable row context. Aggregate expressions are resolved and bound separately because they consume a set of rows rather than evaluating independently against one row.
 
-Expressions evaluated against existing rows use `RowView` context.
+Expression resolution validates operand types and determines expression result types and nullability. Query output metadata is derived from these resolved expression properties.
 
-### Aggregate Expressions
-
-Aggregate expressions are modeled separately from scalar expressions because they consume a set of rows rather than evaluating independently against one row.
-
-The aggregate-expression model includes:
-
-- `AggregateExpressionNode` — the AST base for aggregate expressions.
-- `ResolvedAggregateExpressionNode` — the schema-resolved aggregate representation.
-- `AggregateExpression` — the executable runtime abstraction.
-- `AggregateAccumulator` — maintains aggregate state while input rows are processed.
-
-Aggregate expressions follow the same general resolution and binding progression as scalar expressions:
-
-```text
-Aggregate AST
-    -> Resolved Aggregate AST
-    -> Bound AggregateExpression
-```
-
-`resolveAggregateExpression()` resolves aggregate expressions and their scalar operands. `bindAggregateExpression()` converts the resolved representation into an executable aggregate expression.
-
-Aggregate expressions are not members of the scalar `ExpressionNode` or `ResolvedExpressionNode` hierarchies. This keeps row-based scalar evaluation separate from set-based aggregate evaluation and prevents aggregate expressions from being used as ordinary scalar operands.
-
-#### COUNT
-
-The current aggregate implementation supports:
-
-- `COUNT(*)` — counts every input row.
-- `COUNT(expression)` — counts rows for which the expression evaluates to a non-NULL value.
-
-`COUNT(expression)` accepts scalar expressions, so the argument can itself contain operations such as arithmetic, JSON extraction, or other supported scalar expression forms.
-
-Both forms return a non-nullable integer result. An empty input produces zero.
-
-#### Aggregate Expression Composition
-
-Aggregate expressions can be composed with arithmetic operations and other aggregate expressions.
-
-They can also be combined with scalar expressions that are independent of input rows. For example:
-
-```ts
-count(col("Age")).add(1);
-
-val(1).add(count(col("Age")));
-
-count(col("Age")).add(val(1).multiply(2));
-```
-
-Scalar operands outside an aggregate must be row-independent. Expressions that reference input columns outside an aggregate are rejected during semantic resolution because their values would vary across the rows being aggregated.
-
-For example, `COUNT(Age) + Age` is invalid without grouping, while `COUNT(Age) + 1` is valid.
-
-Row independence is determined recursively across scalar expressions and predicates, including binary expressions, casts, CASE expressions, and JSON expressions. SQL functions are classified according to whether their values depend on the current input row.
-
-Aggregate arithmetic uses the existing scalar arithmetic operators and follows their NULL behavior. An aggregate expression's result type reflects the operation being performed; for example, arithmetic involving a nullable aggregate result can itself be nullable.
+See [Expression and Aggregate Semantics](./expression_semantics.md) for expression type resolution, NULL typing, aggregate behavior, and expression composition.
 
 ## Tabular Expressions and Relation Scope
 

@@ -28,6 +28,7 @@ import { isColumnValue, type ColumnValue } from "../types/ColumnValue.js";
 import {
   decimal,
   isCastable,
+  isNumericSqlType,
   isSameType,
   SQL_DATE,
   SQL_INTEGER,
@@ -36,6 +37,7 @@ import {
   SQL_VARCHAR,
   sqlTypeFromValue,
   type DecimalType,
+  type ExpressionSqlType,
   type SqlType,
 } from "../types/SqlType.js";
 import { ResolvedCastExpressionNode } from "../ast/expression/CastExpressionNode.js";
@@ -115,10 +117,15 @@ export function resolveExpression(
     }
 
     case "binary": {
+      const resolvedLeft = resolveExpression(expr.left, scope);
+      const resolvedRight = resolveExpression(expr.right, scope);
+
+      assertNumericBinaryOperands(resolvedLeft, resolvedRight, "binary");
+
       return new ResolvedBinaryExpressionNode(
-        resolveExpression(expr.left, scope),
+        resolvedLeft,
         expr.operator,
-        resolveExpression(expr.right, scope),
+        resolvedRight,
       );
     }
 
@@ -441,6 +448,20 @@ export function commonSqlType(types: readonly SqlType[]): SqlType {
   );
 }
 
+export function commonExpressionSqlType(
+  types: readonly ExpressionSqlType[],
+): SqlType {
+  const concreteTypes = types.filter(
+    (type): type is SqlType => type.kind !== "null",
+  );
+
+  if (concreteTypes.length === 0) {
+    throw new Error("Cannot infer SQL type from NULL expressions.");
+  }
+
+  return commonSqlType(concreteTypes);
+}
+
 function sqlTypeFromTemporalExpression(expr: TemporalExpressionNode): SqlType {
   switch (expr.expression) {
     case "current_timestamp":
@@ -473,10 +494,12 @@ function getKnownSqlType(expr: ResolvedExpressionNode): SqlType | undefined {
   return expr.column.column.column.type;
 }
 
-export function sqlTypeFromExpression(expr: ResolvedExpressionNode): SqlType {
+export function sqlTypeFromExpression(
+  expr: ResolvedExpressionNode,
+): ExpressionSqlType {
   switch (expr.kind) {
     case "literal":
-      return sqlTypeFromValue(expr.value);
+      return sqlTypeFromValue(expr.value); // error, NullType cannot be assigned?
 
     case "column":
       return expr.column.column.column.type;
@@ -497,14 +520,14 @@ export function sqlTypeFromExpression(expr: ResolvedExpressionNode): SqlType {
         throw new Error("Cannot derive SQL type from empty CASE expression.");
       }
 
-      return commonSqlType(types);
+      return commonExpressionSqlType(types);
     }
 
     case "concat":
       return SQL_VARCHAR;
 
     case "binary":
-      return commonSqlType([
+      return commonExpressionSqlType([
         sqlTypeFromExpression(expr.left),
         sqlTypeFromExpression(expr.right),
       ]);
@@ -521,8 +544,44 @@ export function sqlTypeFromExpression(expr: ResolvedExpressionNode): SqlType {
     case "json_value":
       return SQL_VARCHAR;
 
-    default:
+    default: {
+      const _exhaustiveCheck: never = expr;
       throw new Error(`Unsupported expression: ${expr}`);
+    }
+  }
+}
+
+export function assertNumericExpressionType(
+  expr: ResolvedExpressionNode,
+  context: string,
+): void {
+  const type = sqlTypeFromExpression(expr);
+
+  if (type.kind === "null" || !isNumericSqlType(type)) {
+    throw new Error(`${context} requires a numeric expression.`);
+  }
+}
+
+export function assertNumericBinaryOperands(
+  left: ResolvedExpressionNode,
+  right: ResolvedExpressionNode,
+  context: string,
+): void {
+  const leftType = sqlTypeFromExpression(left);
+  const rightType = sqlTypeFromExpression(right);
+
+  if (leftType.kind !== "null" && !isNumericSqlType(leftType)) {
+    throw new Error(`${context} requires numeric operands.`);
+  }
+
+  if (rightType.kind !== "null" && !isNumericSqlType(rightType)) {
+    throw new Error(`${context} requires numeric operands.`);
+  }
+
+  if (leftType.kind === "null" && rightType.kind === "null") {
+    throw new Error(
+      `${context} cannot infer a numeric type from NULL operands.`,
+    );
   }
 }
 

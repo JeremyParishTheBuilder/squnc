@@ -20,7 +20,7 @@ import {
   SQL_INTEGER,
   SQL_VARCHAR,
 } from "../../src/types/SqlType.js";
-import { case_, cast, col, count, val } from "../../src/ast/dsl.js";
+import { case_, cast, col, count, sum, val } from "../../src/ast/dsl.js";
 import { bindQuery } from "../../src/semantic/query.js";
 import type { ExpressionNode } from "../../src/ast/expression/ExpressionNode.js";
 
@@ -2606,6 +2606,355 @@ describe("SemanticAnalyzer::bindSelect", () => {
       builder.from("Users");
 
       expect(() => bindSelect(semantic, builder.createStatement())).toThrow();
+    });
+
+    it("sums non-null column values", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: true,
+          }),
+        )
+        .addRows([[10], [null], [30]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([sum(col("Age"))]);
+      builder.from("Users");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [40],
+        },
+      ]);
+    });
+
+    it("sums negative integers and decimal values", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Balance",
+            type: SQL_DECIMAL,
+            nullable: true,
+          }),
+        )
+        .addRows([[-10.5], [4.25], [-1.75]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([sum(col("Balance"))]);
+      builder.from("Users");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [-8],
+        },
+      ]);
+    });
+
+    it("returns null when all column values are null", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: true,
+          }),
+        )
+        .addRows([[null], [null]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([sum(col("Age"))]);
+      builder.from("Users");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [null],
+        },
+      ]);
+    });
+
+    it("returns null for SUM over an empty source", () => {
+      const users = buildTable({ name: "Users" }).createColumn(
+        createColumnTestSpec({
+          name: "Age",
+          type: SQL_INTEGER,
+          nullable: false,
+        }),
+      );
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([sum(col("Age"))]);
+      builder.from("Users");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [null],
+        },
+      ]);
+    });
+
+    it("applies WHERE before evaluating SUM", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: true,
+          }),
+        )
+        .addRows([[10], [25], [40]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([sum(col("Age"))]);
+      builder.from("Users").where(col("Age").gte(20));
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [65],
+        },
+      ]);
+    });
+
+    it("evaluates multiple SUM expressions and COUNT independently", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: true,
+          }),
+        )
+        .addRows([[10], [null], [30]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([
+        sum(col("Age")),
+        sum(col("Age").multiply(2)),
+        count(col("Age")),
+      ]);
+      builder.from("Users");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [40, 80, 2],
+        },
+      ]);
+    });
+
+    it("evaluates arithmetic composed with SUM", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: true,
+          }),
+        )
+        .addRows([[10], [30]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([sum(col("Age")).add(5)]);
+      builder.from("Users");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [45],
+        },
+      ]);
+    });
+
+    it("rejects SUM on a non-numeric column", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Name",
+            type: SQL_VARCHAR,
+            nullable: true,
+          }),
+        )
+        .addRows([["Alice"]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([sum(col("Name"))]);
+      builder.from("Users");
+
+      expect(() => bindSelect(semantic, builder.createStatement())).toThrow();
+    });
+
+    it("derives nullable metadata for SUM over a non-nullable column", () => {
+      const users = buildTable({ name: "Users" }).createColumn(
+        createColumnTestSpec({
+          name: "Age",
+          type: SQL_INTEGER,
+          nullable: false,
+        }),
+      );
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([sum(col("Age")).as("total_age")]);
+      builder.from("Users");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect(result.columns).toMatchObject([
+        {
+          name: "total_age",
+          type: SQL_INTEGER,
+          nullable: true,
+        },
+      ]);
+    });
+
+    it("rejects SUM(NULL) and accepts SUM(CAST(NULL AS INTEGER))", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Age",
+            type: SQL_INTEGER,
+            nullable: true,
+          }),
+        )
+        .addRows([[10], [20]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const invalidBuilder = new SelectBuilder([sum(val(null))]);
+      invalidBuilder.from("Users");
+      expect(() =>
+        bindSelect(semantic, invalidBuilder.createStatement()),
+      ).toThrow();
+
+      const validBuilder = new SelectBuilder([
+        sum(cast(val(null)).as(SQL_INTEGER)),
+      ]);
+      validBuilder.from("Users");
+      const result = bindSelect(semantic, validBuilder.createStatement());
+
+      expect([...result.root.execute()]).toEqual([
+        {
+          index: 0,
+          values: [null],
+        },
+      ]);
+    });
+
+    it("derives integer and decimal metadata for SUM columns", () => {
+      const orders = buildTable({ name: "Orders" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "CountVal",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Price",
+            type: SQL_DECIMAL,
+            nullable: false,
+          }),
+        );
+
+      const database = buildDatabase().addTable(orders);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([
+        sum(col("CountVal")).as("int_total"),
+        sum(col("Price")).as("dec_total"),
+      ]);
+      builder.from("Orders");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect(result.columns).toMatchObject([
+        { name: "int_total", type: SQL_INTEGER, nullable: true },
+        { name: "dec_total", type: SQL_DECIMAL, nullable: true },
+      ]);
     });
   });
 });

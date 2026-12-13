@@ -6,14 +6,20 @@ import type {
   CountExpressionNode,
   ResolvedCountExpressionNode,
 } from "./CountExpressionNode.js";
+import type {
+  ResolvedSumExpressionNode,
+  SumExpressionNode,
+} from "./SumExpressionNode.js";
 
 export type ResolvedAggregateExpressionNode =
-  ResolvedCountExpressionNode | ResolvedAggregateBinaryExpressionNode;
+  | ResolvedCountExpressionNode
+  | ResolvedAggregateBinaryExpressionNode
+  | ResolvedSumExpressionNode;
 
 export type AggregateExpressionNodeUnion =
-  CountExpressionNode | AggregateBinaryExpressionNode;
+  CountExpressionNode | AggregateBinaryExpressionNode | SumExpressionNode;
 
-const aggregateExpressionKinds = ["count", "aggregate_binary"] as const;
+const aggregateExpressionKinds = ["count", "aggregate_binary", "sum"] as const;
 
 type AggregateExpressionKind = (typeof aggregateExpressionKinds)[number];
 

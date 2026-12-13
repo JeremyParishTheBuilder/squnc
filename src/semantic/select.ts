@@ -47,6 +47,7 @@ import {
   resolveAggregateExpression,
   sqlTypeFromAggregateExpression,
 } from "./aggregateExpression.js";
+import type { ExpressionSqlType, SqlType } from "../types/SqlType.js";
 
 export function bindSelect(
   semantic: SemanticAnalyzer,
@@ -196,8 +197,6 @@ function normalizeSelectInputs(
   inputs: QueryProjectionItem[],
 ): NormalizedQueryProjection[] {
   return inputs.map((item) => {
-    console.log("Item");
-    console.log(item);
     // Aggregate projection with an alias.
     if (isAggregateExpressionProjection(item)) {
       return {
@@ -354,7 +353,7 @@ function projectScalarExpressionQuery(
 
   const columns = boundProjection.map((x) => ({
     name: allocateColumnName(getColumnName(x.node, x.resolved), naming),
-    type: sqlTypeFromExpression(x.resolved),
+    type: requireConcreteSqlType(sqlTypeFromExpression(x.resolved)),
     nullable: getExpressionNullability(x.resolved),
   }));
 
@@ -362,6 +361,16 @@ function projectScalarExpressionQuery(
     root,
     columns,
   };
+}
+
+export function requireConcreteSqlType(type: ExpressionSqlType): SqlType {
+  if (type.kind === "null") {
+    throw new Error(
+      "Cannot infer SQL type from NULL. Use CAST to specify a type.",
+    );
+  }
+
+  return type;
 }
 
 function projectAggregateExpressionQuery(
@@ -379,7 +388,7 @@ function projectAggregateExpressionQuery(
       getAggregateColumnName(x.node, x.resolved),
       naming,
     ),
-    type: sqlTypeFromAggregateExpression(x.resolved),
+    type: requireConcreteSqlType(sqlTypeFromAggregateExpression(x.resolved)),
     nullable: getAggregateExpressionNullability(x.resolved),
   }));
 

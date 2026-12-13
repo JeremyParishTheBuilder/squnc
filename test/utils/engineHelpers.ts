@@ -6,15 +6,8 @@ import type { SqlServerInputBatch } from "../../src/input/SqlServerInputBatch.ts
 import type { MySqlInputBatch } from "../../src/input/MySqlInputBatch.ts";
 import type { TabularExpressionProjection } from "../../src/ast/tabular/TabularExpressionNode.ts";
 import { TableReferenceNode } from "../../src/ast/tabular/TableReferenceNode.ts";
-import type { Table } from "../../src/relational/Table.ts";
-import { RelationScope } from "../../src/semantic/relation/RelationScope.ts";
-import { relationBindingFromTable } from "../../src/semantic/relation/RelationBinding.ts";
 
 let engineId = 0;
-
-export function createScopeFromTable(table: Table) {
-  return new RelationScope([relationBindingFromTable(table)]);
-}
 
 export function freshEngine(dialect?: Dialect) {
   const registry = EngineRegistry.getInstance();

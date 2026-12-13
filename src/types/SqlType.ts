@@ -10,6 +10,8 @@ import {
   normalizeTimestamp,
 } from "./SqlDateTime.js";
 
+export type ExpressionSqlType = SqlType | NullType;
+
 export type SqlType =
   | IntegerType
   | DecimalType
@@ -51,6 +53,10 @@ export interface JsonType {
   readonly kind: "json";
 }
 
+export interface NullType {
+  readonly kind: "null";
+}
+
 export const SQL_INTEGER: IntegerType = {
   kind: "integer",
 };
@@ -77,6 +83,10 @@ export const SQL_TIMESTAMP: TimestampType = {
 
 export const SQL_JSON: JsonType = {
   kind: "json",
+};
+
+export const SQL_NULL: NullType = {
+  kind: "null",
 };
 
 export function varchar(length?: number): VarcharType {
@@ -115,6 +125,11 @@ export function isSameType(type1: SqlType, type2: SqlType): boolean {
 
     case "timestamp":
       return type2.kind === "timestamp" && type1.precision === type2.precision;
+
+    default: {
+      const _exhaustiveCheck: never = type1;
+      throw new Error(`Unsupported type: ${type1}`);
+    }
   }
 }
 
@@ -147,9 +162,13 @@ export function matchesSqlType(value: unknown, type: SqlType): boolean {
   }
 }
 
-export function sqlTypeFromValue(value: ColumnValue): SqlType {
+export function sqlTypeFromValue(value: null): NullType;
+export function sqlTypeFromValue(value: Exclude<ColumnValue, null>): SqlType;
+export function sqlTypeFromValue(value: ColumnValue): ExpressionSqlType;
+
+export function sqlTypeFromValue(value: ColumnValue): ExpressionSqlType {
   if (value === null) {
-    throw new Error("Cannot infer SQL type from null.");
+    return SQL_NULL;
   }
 
   if (typeof value === "string") {
@@ -181,6 +200,17 @@ export function isAssignable(from: SqlType, to: SqlType): boolean {
   }
 
   return false;
+}
+
+export function isExpressionTypeAssignable(
+  from: ExpressionSqlType,
+  to: SqlType,
+): boolean {
+  if (from.kind === "null") {
+    return true;
+  }
+
+  return isAssignable(from, to);
 }
 
 export function isCastable(from: SqlType, to: SqlType): boolean {
@@ -297,6 +327,25 @@ export function canBeIndexed(type: SqlType): boolean {
   }
 }
 
+export function mergeExpressionSqlTypes(
+  typeA: ExpressionSqlType,
+  typeB: ExpressionSqlType,
+): SqlType {
+  if (typeA.kind === "null") {
+    if (typeB.kind === "null") {
+      throw new Error("Cannot infer SQL type from NULL expressions.");
+    }
+
+    return typeB;
+  }
+
+  if (typeB.kind === "null") {
+    return typeA;
+  }
+
+  return mergeSqlTypes(typeA, typeB);
+}
+
 export function mergeSqlTypes(typeA: SqlType, typeB: SqlType): SqlType {
   // Identical types need no reconciliation.
   if (isSameType(typeA, typeB)) {
@@ -370,4 +419,17 @@ function mergeDecimals(typeA: DecimalType, typeB: DecimalType): DecimalType {
   );
 
   return decimal(integerDigits + scale, scale);
+}
+
+export function isNumericSqlType(type: SqlType): boolean {
+  return type === SQL_INTEGER || type === SQL_DECIMAL;
+}
+
+export function assertNumericSqlType(
+  type: ExpressionSqlType,
+  context: string,
+): void {
+  if (type.kind === "null" || !isNumericSqlType(type)) {
+    throw new Error(`${context} requires numeric operands.`);
+  }
 }

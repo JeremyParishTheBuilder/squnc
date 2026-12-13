@@ -1,6 +1,7 @@
 import { JsonValuePath } from "../mapping/value/JsonValuePath.js";
 import type { ColumnValue } from "../types/ColumnValue.js";
 import { CountExpressionNode } from "./expression/aggregate/CountExpressionNode.js";
+import { SumExpressionNode } from "./expression/aggregate/SumExpressionNode.js";
 import { CaseBuilder } from "./expression/CaseBuilder.js";
 import { CastBuilder } from "./expression/CastBuilder.js";
 import { ColumnExpressionNode } from "./expression/ColumnExpressionNode.js";
@@ -87,4 +88,8 @@ export function not(inner: PredicateNode) {
 
 export function count(expression: "*" | ExpressionNode | ColumnValue) {
   return new CountExpressionNode(expression);
+}
+
+export function sum(expression: ExpressionNode | ColumnValue) {
+  return new SumExpressionNode(expression);
 }

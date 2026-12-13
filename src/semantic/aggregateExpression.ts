@@ -11,21 +11,33 @@ import {
   type ResolvedAggregateExpressionNode,
 } from "../ast/expression/aggregate/AggregateExpressionNode.js";
 import { ResolvedCountExpressionNode } from "../ast/expression/aggregate/CountExpressionNode.js";
+import { ResolvedSumExpressionNode } from "../ast/expression/aggregate/SumExpressionNode.js";
 import {
   AggregateBinaryExpression,
   type AggregateBinaryOperand,
 } from "../evaluation/expression/aggregate/AggregateBinaryExpression.js";
 import type { AggregateExpression } from "../evaluation/expression/aggregate/AggregateExpression.js";
 import { CountExpression } from "../evaluation/expression/aggregate/CountExpression.js";
-import { SQL_DECIMAL, SQL_INTEGER, type SqlType } from "../types/SqlType.js";
+import { SumExpression } from "../evaluation/expression/aggregate/SumExpression.js";
 import {
+  isNumericSqlType,
+  SQL_INTEGER,
+  type ExpressionSqlType,
+  type SqlType,
+} from "../types/SqlType.js";
+import {
+  assertNumericExpressionType,
   bindExpression,
+  commonExpressionSqlType,
   evaluateRowIndependentExpression,
+  getNameFromExpression,
   isRowIndependentExpression,
   resolveExpression,
+  sqlTypeFromExpression,
 } from "./expression.js";
 import type { ColumnBinder } from "./relation/ColumnBinder.js";
 import type { ColumnResolver } from "./relation/ColumnResolver.js";
+import { requireConcreteSqlType } from "./select.js";
 
 export function resolveAggregateExpression(
   expr: AggregateExpressionNode,
@@ -42,15 +54,53 @@ export function resolveAggregateExpression(
       );
 
     case "aggregate_binary": {
+      const left = resolveAggregateOperand(expr.left, scope);
+      const right = resolveAggregateOperand(expr.right, scope);
+
+      assertNumericBinaryOperands(left, right, "aggregate_binary");
+
       return new ResolvedAggregateBinaryExpressionNode(
-        resolveAggregateOperand(expr.left, scope),
+        left,
         expr.operator,
-        resolveAggregateOperand(expr.right, scope),
+        right,
       );
     }
 
-    default:
+    case "sum": {
+      const innerExpression = resolveExpression(expr.expr, scope);
+
+      assertNumericExpressionType(innerExpression, expr.kind);
+
+      return new ResolvedSumExpressionNode(innerExpression);
+    }
+
+    default: {
+      const _exhaustiveCheck: never = expr;
       throw new Error(`Unsupported aggregate expression: ${expr}`);
+    }
+  }
+}
+
+export function assertNumericBinaryOperands(
+  left: ResolvedAggregateOperand,
+  right: ResolvedAggregateOperand,
+  context: string,
+): void {
+  const leftType = sqlTypeFromAggregateOperand(left);
+  const rightType = sqlTypeFromAggregateOperand(right);
+
+  const leftValid = leftType.kind === "null" || isNumericSqlType(leftType);
+
+  const rightValid = rightType.kind === "null" || isNumericSqlType(rightType);
+
+  if (!leftValid || !rightValid) {
+    throw new Error(`${context} requires numeric operands.`);
+  }
+
+  if (leftType.kind === "null" && rightType.kind === "null") {
+    throw new Error(
+      `${context} cannot infer a numeric type from NULL operands.`,
+    );
   }
 }
 
@@ -91,8 +141,14 @@ export function bindAggregateExpression(
       );
     }
 
-    default:
+    case "sum": {
+      return new SumExpression(bindExpression(expr.expr, binder));
+    }
+
+    default: {
+      const _exhaustiveCheck: never = expr;
       throw new Error(`Unsupported aggregate expression: ${expr}`);
+    }
   }
 }
 
@@ -132,14 +188,26 @@ export function getNameFromAggregateExpression(
   expr: ResolvedAggregateExpressionNode,
 ): string | undefined {
   switch (expr.kind) {
-    case "count":
-      return "count";
+    case "count": {
+      const innerName =
+        expr.expr === "*" ? "*" : getNameFromExpression(expr.expr);
+      return `count(${innerName})`;
+    }
+
+    //case "min":
+    //case "max":
+    case "sum": {
+      const innerName = getNameFromExpression(expr.expr);
+      return `${expr.kind}(${innerName})`;
+    }
 
     case "aggregate_binary":
-      return "aggregate_binary";
+      return expr.kind;
 
-    default:
-      return undefined;
+    default: {
+      const _exhaustiveCheck: never = expr;
+      throw new Error(`Unsupported expression: ${expr}`);
+    }
   }
 }
 
@@ -151,10 +219,38 @@ export function sqlTypeFromAggregateExpression(
       return SQL_INTEGER;
 
     case "aggregate_binary":
-      return SQL_DECIMAL;
+      return commonExpressionSqlType([
+        sqlTypeFromAggregateOperand(expr.left),
+        sqlTypeFromAggregateOperand(expr.right),
+      ]);
 
-    default:
+    case "sum": {
+      return requireConcreteSqlType(sqlTypeFromExpression(expr.expr));
+    }
+
+    default: {
+      const _exhaustiveCheck: never = expr;
       throw new Error(`Unsupported expression: ${expr}`);
+    }
+  }
+}
+
+export function sqlTypeFromAggregateOperand(
+  operand: ResolvedAggregateOperand,
+): ExpressionSqlType {
+  if (isResolvedAggregateExpressionNode(operand)) {
+    return sqlTypeFromAggregateExpression(operand);
+  }
+
+  return sqlTypeFromExpression(operand);
+}
+
+export function assertNumericSqlType(
+  type: ExpressionSqlType,
+  context: string,
+): void {
+  if (type.kind === "null" || !isNumericSqlType(type)) {
+    throw new Error(`${context} requires numeric operands.`);
   }
 }
 
@@ -168,7 +264,12 @@ export function getAggregateExpressionNullability(
     case "aggregate_binary":
       return true;
 
-    default:
+    case "sum":
+      return true;
+
+    default: {
+      const _exhaustiveCheck: never = expr;
       throw new Error(`Unsupported expression: ${expr}`);
+    }
   }
 }

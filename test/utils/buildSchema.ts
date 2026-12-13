@@ -17,7 +17,9 @@ import { type UniqueId } from "../../src/relational/Unique.js";
 import { type ResolvedDelete } from "../../src/types/ResolvedDelete.js";
 import { LiteralExpressionNode } from "../../src/ast/expression/LiteralExpressionNode.js";
 import { ComparisonPredicateNode } from "../../src/ast/predicate/ComparisonPredicateNode.js";
-import { SQL_DECIMAL } from "../../src/types/SqlType.js";
+import { SQL_DECIMAL, SQL_INTEGER } from "../../src/types/SqlType.js";
+import { RelationScope } from "../../src/semantic/relation/RelationScope.js";
+import { relationBindingFromTable } from "../../src/semantic/relation/RelationBinding.js";
 
 let nextId = 1;
 
@@ -298,4 +300,20 @@ export function buildTableWithForeignKey() {
         reverseIndex: "ri",
       }),
     );
+}
+
+export function createScopeFromTable(table: Table) {
+  return new RelationScope([relationBindingFromTable(table)]);
+}
+
+export function createScope() {
+  const table = buildTable({ name: "Users" }).createColumn(
+    createColumnTestSpec({
+      name: "Id",
+      type: SQL_INTEGER,
+      nullable: false,
+    }),
+  );
+
+  return createScopeFromTable(table);
 }

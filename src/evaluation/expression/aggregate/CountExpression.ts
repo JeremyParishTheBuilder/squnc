@@ -1,5 +1,6 @@
 import type { RowView } from "../../../relational/RowView.js";
 import type { ColumnValue } from "../../../types/ColumnValue.js";
+import { safeIncrement } from "../../utility/safeNumericOperations.js";
 import type { Expression } from "../Expression.js";
 import type {
   AggregateAccumulator,
@@ -21,7 +22,7 @@ export class CountAccumulator implements AggregateAccumulator<number> {
 
   accumulate(row: RowView): void {
     if (!this.expression || this.expression.evaluate(row) !== null) {
-      this.count++;
+      this.count = safeIncrement(this.count);
     }
   }
 

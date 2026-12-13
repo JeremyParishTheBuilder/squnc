@@ -75,8 +75,10 @@ export function bindPredicate(
     //TODO: BETWEEN, LIKE, IN
     //thought.... change syntax to only take column name in where clause, then expand....
 
-    default:
-      throw new Error(`Unknown predicate type`);
+    default: {
+      const _exhaustiveCheck: never = pred;
+      throw new Error(`Unsupported predicate: ${pred}`);
+    }
   }
 }
 
@@ -123,10 +125,10 @@ export function resolvePredicate(
         resolveExpression(predicate.inner, scope),
       );
 
-    default:
-      throw new Error(
-        `Unknown predicate kind: ${(predicate as { kind?: string }).kind}`,
-      );
+    default: {
+      const _exhaustiveCheck: never = predicate;
+      throw new Error(`Unsupported predicate: ${predicate}`);
+    }
   }
 }
 
@@ -155,6 +157,11 @@ export function assertInsertPredicate(predicate: PredicateNode): void {
     case "is_not_null":
       assertInsertExpression(predicate.inner);
       return;
+
+    default: {
+      const _exhaustiveCheck: never = predicate;
+      throw new Error(`Unsupported predicate: ${predicate}`);
+    }
   }
 }
 
@@ -202,8 +209,10 @@ export function bindInsertPredicate(pred: PredicateNode): Predicate<undefined> {
     //TODO: BETWEEN, LIKE, IN
     //thought.... change syntax to only take column name in where clause, then expand....
 
-    default:
-      throw new Error(`Unknown predicate type`);
+    default: {
+      const _exhaustiveCheck: never = pred;
+      throw new Error(`Unsupported predicate: ${pred}`);
+    }
   }
 }
 

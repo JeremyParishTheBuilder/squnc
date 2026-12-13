@@ -6,14 +6,6 @@ import type {
 import { AggregateBinaryExpressionMixin } from "./AggregateBinaryExpressionMixin.js";
 import { AggregateExpressionNode } from "./AggregateExpressionNode.js";
 
-// export class CountExpressionNode extends AggregateExpressionNode {
-//   readonly kind = "count" as const;
-
-//   constructor(readonly expr: "*" | ExpressionNode | ColumnValue) {
-//     super();
-//   }
-// }
-
 export class CountExpressionNode extends AggregateBinaryExpressionMixin(
   AggregateExpressionNode,
 ) {
