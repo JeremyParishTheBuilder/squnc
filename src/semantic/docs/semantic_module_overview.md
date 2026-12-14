@@ -136,7 +136,7 @@ During execution, `AggregateProjectionNode` creates an accumulator for each aggr
 
 The aggregate projection operates on the rows produced by its input plan. Consequently, filtering performed by an upstream plan node determines which rows contribute to the aggregate results.
 
-An aggregate projection produces exactly one result row, including when its input produces no rows. Each aggregate expression determines its result for that empty input; for example, `COUNT(*)` and `COUNT(expression)` both produce zero.
+An aggregate projection produces exactly one result row, including when its input produces no rows. Each aggregate expression determines its result for that empty input. `COUNT(*)` and `COUNT(expression)` produce zero, while `SUM(expression)`, `MIN(expression)`, `MAX(expression)`, and `AVG(expression)` produce NULL.
 
 Aggregate projection output is represented through the normal query-plan output contract. Its `QueryColumn` metadata describes the aggregate result names, SQL types, and nullability independently of the input table's physical columns.
 

@@ -1,6 +1,9 @@
 import { JsonValuePath } from "../mapping/value/JsonValuePath.js";
 import type { ColumnValue } from "../types/ColumnValue.js";
+import { AvgExpressionNode } from "./expression/aggregate/AvgExpressionNode.js";
 import { CountExpressionNode } from "./expression/aggregate/CountExpressionNode.js";
+import { MaxExpressionNode } from "./expression/aggregate/MaxExpressionNode.js";
+import { MinExpressionNode } from "./expression/aggregate/MinExpressionNode.js";
 import { SumExpressionNode } from "./expression/aggregate/SumExpressionNode.js";
 import { CaseBuilder } from "./expression/CaseBuilder.js";
 import { CastBuilder } from "./expression/CastBuilder.js";
@@ -92,4 +95,16 @@ export function count(expression: "*" | ExpressionNode | ColumnValue) {
 
 export function sum(expression: ExpressionNode | ColumnValue) {
   return new SumExpressionNode(expression);
+}
+
+export function min(expression: ExpressionNode | ColumnValue) {
+  return new MinExpressionNode(expression);
+}
+
+export function max(expression: ExpressionNode | ColumnValue) {
+  return new MaxExpressionNode(expression);
+}
+
+export function avg(expression: ExpressionNode | ColumnValue) {
+  return new AvgExpressionNode(expression);
 }

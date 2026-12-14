@@ -3,9 +3,21 @@ import type {
   ResolvedAggregateBinaryExpressionNode,
 } from "./AggregateBinaryExpressionNode.js";
 import type {
+  AvgExpressionNode,
+  ResolvedAvgExpressionNode,
+} from "./AvgExpressionNode.js";
+import type {
   CountExpressionNode,
   ResolvedCountExpressionNode,
 } from "./CountExpressionNode.js";
+import type {
+  MaxExpressionNode,
+  ResolvedMaxExpressionNode,
+} from "./MaxExpressionNode.js";
+import type {
+  MinExpressionNode,
+  ResolvedMinExpressionNode,
+} from "./MinExpressionNode.js";
 import type {
   ResolvedSumExpressionNode,
   SumExpressionNode,
@@ -14,12 +26,27 @@ import type {
 export type ResolvedAggregateExpressionNode =
   | ResolvedCountExpressionNode
   | ResolvedAggregateBinaryExpressionNode
-  | ResolvedSumExpressionNode;
+  | ResolvedSumExpressionNode
+  | ResolvedMaxExpressionNode
+  | ResolvedMinExpressionNode
+  | ResolvedAvgExpressionNode;
 
 export type AggregateExpressionNodeUnion =
-  CountExpressionNode | AggregateBinaryExpressionNode | SumExpressionNode;
+  | CountExpressionNode
+  | AggregateBinaryExpressionNode
+  | SumExpressionNode
+  | MinExpressionNode
+  | MaxExpressionNode
+  | AvgExpressionNode;
 
-const aggregateExpressionKinds = ["count", "aggregate_binary", "sum"] as const;
+const aggregateExpressionKinds = [
+  "count",
+  "aggregate_binary",
+  "sum",
+  "min",
+  "max",
+  "avg",
+] as const;
 
 type AggregateExpressionKind = (typeof aggregateExpressionKinds)[number];
 

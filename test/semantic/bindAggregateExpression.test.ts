@@ -10,7 +10,18 @@ import {
   SQL_INTEGER,
   SQL_VARCHAR,
 } from "../../src/types/SqlType.js";
-import { and, cast, col, count, not, sum, val } from "../../src/ast/dsl.js";
+import {
+  and,
+  avg,
+  cast,
+  col,
+  count,
+  max,
+  min,
+  not,
+  sum,
+  val,
+} from "../../src/ast/dsl.js";
 import {
   bindAggregateExpression,
   getAggregateExpressionNullability,
@@ -122,6 +133,29 @@ describe("isRowIndependentPredicate", () => {
 });
 
 describe("SemanticAnalyzer::bindAggregateExpression", () => {
+  let scope: RelationScope;
+  let table: Table;
+
+  beforeAll(() => {
+    table = buildTable({ name: "Users" })
+      .createColumn(
+        createColumnTestSpec({
+          name: "Id",
+          type: SQL_INTEGER,
+          nullable: false,
+        }),
+      )
+      .createColumn(
+        createColumnTestSpec({
+          name: "Amount",
+          type: SQL_DECIMAL,
+          nullable: true,
+        }),
+      );
+
+    scope = createScopeFromTable(table);
+  });
+
   describe("count()", () => {
     it("resolves COUNT(*)", () => {
       const scope = createScope();
@@ -545,29 +579,6 @@ describe("SemanticAnalyzer::bindAggregateExpression", () => {
   });
 
   describe("sum()", () => {
-    let scope: RelationScope;
-    let table: Table;
-
-    beforeAll(() => {
-      table = buildTable({ name: "Users" })
-        .createColumn(
-          createColumnTestSpec({
-            name: "Id",
-            type: SQL_INTEGER,
-            nullable: false,
-          }),
-        )
-        .createColumn(
-          createColumnTestSpec({
-            name: "Amount",
-            type: SQL_DECIMAL,
-            nullable: true,
-          }),
-        );
-
-      scope = createScopeFromTable(table);
-    });
-
     it("accumulates positive integers", () => {
       const resolved = resolveAggregateExpression(sum(col("Amount")), scope);
       const bound = bindAggregateExpression(resolved, scope);
@@ -708,6 +719,279 @@ describe("SemanticAnalyzer::bindAggregateExpression", () => {
       accumulator.accumulate({ index: 0, values: [1, null] });
       accumulator.accumulate({ index: 1, values: [2, null] });
 
+      expect(accumulator.result()).toBeNull();
+    });
+  });
+
+  describe("min()", () => {
+    it("resolves, binds, and computes minimum over numeric inputs", () => {
+      const resolved = resolveAggregateExpression(min(col("Amount")), scope);
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [1, 10] });
+      accumulator.accumulate({ index: 1, values: [2, 4] });
+      accumulator.accumulate({ index: 2, values: [3, 25] });
+
+      expect(accumulator.result()).toBe(4);
+      expect(sqlTypeFromAggregateExpression(resolved)).toEqual(SQL_DECIMAL);
+      expect(getAggregateExpressionNullability(resolved)).toBe(true);
+      expect(getNameFromAggregateExpression(resolved)).toBeDefined();
+    });
+
+    it("ignores NULL values when non-NULL values are present", () => {
+      const resolved = resolveAggregateExpression(min(col("Amount")), scope);
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [1, null] });
+      accumulator.accumulate({ index: 1, values: [2, 12] });
+      accumulator.accumulate({ index: 2, values: [3, 5] });
+
+      expect(accumulator.result()).toBe(5);
+    });
+
+    it("returns NULL when all values are NULL or input is empty", () => {
+      const allNullResolved = resolveAggregateExpression(
+        min(col("Amount")),
+        scope,
+      );
+      const allNullAcc = bindAggregateExpression(
+        allNullResolved,
+        scope,
+      ).createAccumulator();
+
+      allNullAcc.accumulate({ index: 0, values: [1, null] });
+      allNullAcc.accumulate({ index: 1, values: [2, null] });
+      expect(allNullAcc.result()).toBeNull();
+
+      const emptyResolved = resolveAggregateExpression(
+        min(col("Amount")),
+        scope,
+      );
+      const emptyAcc = bindAggregateExpression(
+        emptyResolved,
+        scope,
+      ).createAccumulator();
+      expect(emptyAcc.result()).toBeNull();
+    });
+
+    it("rejects non-numeric arguments and untyped NULL", () => {
+      const tableWithName = table.createColumn(
+        createColumnTestSpec({
+          name: "Name",
+          type: SQL_VARCHAR,
+          nullable: true,
+        }),
+      );
+      const customScope = createScopeFromTable(tableWithName);
+
+      expect(() =>
+        bindAggregateExpression(
+          resolveAggregateExpression(min(col("Name")), customScope),
+          customScope,
+        ),
+      ).toThrow(/numeric|type/i);
+
+      expect(() =>
+        bindAggregateExpression(
+          resolveAggregateExpression(min(val(null)), scope),
+          scope,
+        ),
+      ).toThrow();
+    });
+
+    it("accepts explicitly typed NULL via CAST in MIN and returns null", () => {
+      const resolved = resolveAggregateExpression(
+        min(cast(val(null)).as(SQL_INTEGER)),
+        scope,
+      );
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [1, null] });
+      expect(accumulator.result()).toBeNull();
+    });
+  });
+
+  describe("max()", () => {
+    it("resolves, binds, and computes maximum over numeric inputs", () => {
+      const resolved = resolveAggregateExpression(max(col("Amount")), scope);
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [1, 10] });
+      accumulator.accumulate({ index: 1, values: [2, 25] });
+      accumulator.accumulate({ index: 2, values: [3, 4] });
+
+      expect(accumulator.result()).toBe(25);
+      expect(sqlTypeFromAggregateExpression(resolved)).toEqual(SQL_DECIMAL);
+      expect(getAggregateExpressionNullability(resolved)).toBe(true);
+      expect(getNameFromAggregateExpression(resolved)).toBeDefined();
+    });
+
+    it("ignores NULL values when non-NULL values are present", () => {
+      const resolved = resolveAggregateExpression(max(col("Amount")), scope);
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [1, null] });
+      accumulator.accumulate({ index: 1, values: [2, 18] });
+      accumulator.accumulate({ index: 2, values: [3, 9] });
+
+      expect(accumulator.result()).toBe(18);
+    });
+
+    it("returns NULL when all values are NULL or input is empty", () => {
+      const allNullResolved = resolveAggregateExpression(
+        max(col("Amount")),
+        scope,
+      );
+      const allNullAcc = bindAggregateExpression(
+        allNullResolved,
+        scope,
+      ).createAccumulator();
+
+      allNullAcc.accumulate({ index: 0, values: [1, null] });
+      allNullAcc.accumulate({ index: 1, values: [2, null] });
+      expect(allNullAcc.result()).toBeNull();
+
+      const emptyResolved = resolveAggregateExpression(
+        max(col("Amount")),
+        scope,
+      );
+      const emptyAcc = bindAggregateExpression(
+        emptyResolved,
+        scope,
+      ).createAccumulator();
+      expect(emptyAcc.result()).toBeNull();
+    });
+
+    it("rejects non-numeric arguments and untyped NULL", () => {
+      const tableWithName = table.createColumn(
+        createColumnTestSpec({
+          name: "Name",
+          type: SQL_VARCHAR,
+          nullable: true,
+        }),
+      );
+      const customScope = createScopeFromTable(tableWithName);
+
+      expect(() =>
+        bindAggregateExpression(
+          resolveAggregateExpression(max(col("Name")), customScope),
+          customScope,
+        ),
+      ).toThrow(/numeric|type/i);
+
+      expect(() =>
+        bindAggregateExpression(
+          resolveAggregateExpression(max(val(null)), scope),
+          scope,
+        ),
+      ).toThrow();
+    });
+
+    it("accepts explicitly typed NULL via CAST in MAX and returns null", () => {
+      const resolved = resolveAggregateExpression(
+        max(cast(val(null)).as(SQL_INTEGER)),
+        scope,
+      );
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [1, null] });
+      expect(accumulator.result()).toBeNull();
+    });
+  });
+
+  describe("avg()", () => {
+    it("resolves, binds, and computes average over numeric inputs", () => {
+      const resolved = resolveAggregateExpression(avg(col("Amount")), scope);
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [1, 10] });
+      accumulator.accumulate({ index: 1, values: [2, 20] });
+      accumulator.accumulate({ index: 2, values: [3, 30] });
+
+      expect(accumulator.result()).toBe(20);
+      expect(sqlTypeFromAggregateExpression(resolved)).toEqual(SQL_DECIMAL);
+      expect(getAggregateExpressionNullability(resolved)).toBe(true);
+      expect(getNameFromAggregateExpression(resolved)).toBeDefined();
+    });
+
+    it("ignores NULL values when computing average", () => {
+      const resolved = resolveAggregateExpression(avg(col("Amount")), scope);
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [1, 10] });
+      accumulator.accumulate({ index: 1, values: [2, null] });
+      accumulator.accumulate({ index: 2, values: [3, 20] });
+
+      expect(accumulator.result()).toBe(15);
+    });
+
+    it("returns NULL when all values are NULL or input is empty", () => {
+      const allNullResolved = resolveAggregateExpression(
+        avg(col("Amount")),
+        scope,
+      );
+      const allNullAcc = bindAggregateExpression(
+        allNullResolved,
+        scope,
+      ).createAccumulator();
+
+      allNullAcc.accumulate({ index: 0, values: [1, null] });
+      allNullAcc.accumulate({ index: 1, values: [2, null] });
+      expect(allNullAcc.result()).toBeNull();
+
+      const emptyResolved = resolveAggregateExpression(
+        avg(col("Amount")),
+        scope,
+      );
+      const emptyAcc = bindAggregateExpression(
+        emptyResolved,
+        scope,
+      ).createAccumulator();
+      expect(emptyAcc.result()).toBeNull();
+    });
+
+    it("rejects non-numeric arguments and untyped NULL", () => {
+      const tableWithName = table.createColumn(
+        createColumnTestSpec({
+          name: "Name",
+          type: SQL_VARCHAR,
+          nullable: true,
+        }),
+      );
+      const customScope = createScopeFromTable(tableWithName);
+
+      expect(() =>
+        bindAggregateExpression(
+          resolveAggregateExpression(avg(col("Name")), customScope),
+          customScope,
+        ),
+      ).toThrow(/numeric|type/i);
+
+      expect(() =>
+        bindAggregateExpression(
+          resolveAggregateExpression(avg(val(null)), scope),
+          scope,
+        ),
+      ).toThrow();
+    });
+
+    it("accepts explicitly typed NULL via CAST in AVG and returns null", () => {
+      const resolved = resolveAggregateExpression(
+        avg(cast(val(null)).as(SQL_INTEGER)),
+        scope,
+      );
+      const bound = bindAggregateExpression(resolved, scope);
+      const accumulator = bound.createAccumulator();
+
+      accumulator.accumulate({ index: 0, values: [1, null] });
       expect(accumulator.result()).toBeNull();
     });
   });

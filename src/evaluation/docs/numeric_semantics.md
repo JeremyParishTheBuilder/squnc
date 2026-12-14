@@ -25,7 +25,7 @@ The runtime rejects:
 - Positive or negative infinity.
 - Arithmetic results that are not finite.
 
-These checks apply to scalar arithmetic and aggregate arithmetic. They prevent invalid or non-finite JavaScript numeric values from silently propagating through query evaluation.
+These checks apply to scalar arithmetic and numeric aggregate expressions. `SUM` and `AVG` validate their accumulated numeric values and arithmetic results. `MIN` and `MAX` validate their numeric input values before comparing them. These checks prevent invalid or non-finite JavaScript numeric values from silently propagating through query evaluation.
 
 Division or modulo operations that produce a non-finite result are rejected.
 

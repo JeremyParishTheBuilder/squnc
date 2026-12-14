@@ -10,17 +10,24 @@ import {
   type AggregateExpressionNode,
   type ResolvedAggregateExpressionNode,
 } from "../ast/expression/aggregate/AggregateExpressionNode.js";
+import { ResolvedAvgExpressionNode } from "../ast/expression/aggregate/AvgExpressionNode.js";
 import { ResolvedCountExpressionNode } from "../ast/expression/aggregate/CountExpressionNode.js";
+import { ResolvedMaxExpressionNode } from "../ast/expression/aggregate/MaxExpressionNode.js";
+import { ResolvedMinExpressionNode } from "../ast/expression/aggregate/MinExpressionNode.js";
 import { ResolvedSumExpressionNode } from "../ast/expression/aggregate/SumExpressionNode.js";
 import {
   AggregateBinaryExpression,
   type AggregateBinaryOperand,
 } from "../evaluation/expression/aggregate/AggregateBinaryExpression.js";
 import type { AggregateExpression } from "../evaluation/expression/aggregate/AggregateExpression.js";
+import { AvgExpression } from "../evaluation/expression/aggregate/AvgExpression.js";
 import { CountExpression } from "../evaluation/expression/aggregate/CountExpression.js";
+import { MaxExpression } from "../evaluation/expression/aggregate/MaxExpression.js";
+import { MinExpression } from "../evaluation/expression/aggregate/MinExpression.js";
 import { SumExpression } from "../evaluation/expression/aggregate/SumExpression.js";
 import {
   isNumericSqlType,
+  SQL_DECIMAL,
   SQL_INTEGER,
   type ExpressionSqlType,
   type SqlType,
@@ -72,6 +79,30 @@ export function resolveAggregateExpression(
       assertNumericExpressionType(innerExpression, expr.kind);
 
       return new ResolvedSumExpressionNode(innerExpression);
+    }
+
+    case "min": {
+      const innerExpression = resolveExpression(expr.expr, scope);
+
+      assertNumericExpressionType(innerExpression, expr.kind);
+
+      return new ResolvedMinExpressionNode(innerExpression);
+    }
+
+    case "max": {
+      const innerExpression = resolveExpression(expr.expr, scope);
+
+      assertNumericExpressionType(innerExpression, expr.kind);
+
+      return new ResolvedMaxExpressionNode(innerExpression);
+    }
+
+    case "avg": {
+      const innerExpression = resolveExpression(expr.expr, scope);
+
+      assertNumericExpressionType(innerExpression, expr.kind);
+
+      return new ResolvedAvgExpressionNode(innerExpression);
     }
 
     default: {
@@ -145,6 +176,18 @@ export function bindAggregateExpression(
       return new SumExpression(bindExpression(expr.expr, binder));
     }
 
+    case "min": {
+      return new MinExpression(bindExpression(expr.expr, binder));
+    }
+
+    case "max": {
+      return new MaxExpression(bindExpression(expr.expr, binder));
+    }
+
+    case "avg": {
+      return new AvgExpression(bindExpression(expr.expr, binder));
+    }
+
     default: {
       const _exhaustiveCheck: never = expr;
       throw new Error(`Unsupported aggregate expression: ${expr}`);
@@ -194,9 +237,10 @@ export function getNameFromAggregateExpression(
       return `count(${innerName})`;
     }
 
-    //case "min":
-    //case "max":
-    case "sum": {
+    case "sum":
+    case "min":
+    case "max":
+    case "avg": {
       const innerName = getNameFromExpression(expr.expr);
       return `${expr.kind}(${innerName})`;
     }
@@ -224,9 +268,14 @@ export function sqlTypeFromAggregateExpression(
         sqlTypeFromAggregateOperand(expr.right),
       ]);
 
-    case "sum": {
+    case "sum":
+    case "min":
+    case "max": {
       return requireConcreteSqlType(sqlTypeFromExpression(expr.expr));
     }
+
+    case "avg":
+      return SQL_DECIMAL;
 
     default: {
       const _exhaustiveCheck: never = expr;
@@ -262,9 +311,10 @@ export function getAggregateExpressionNullability(
       return false;
 
     case "aggregate_binary":
-      return true;
-
     case "sum":
+    case "min":
+    case "max":
+    case "avg":
       return true;
 
     default: {

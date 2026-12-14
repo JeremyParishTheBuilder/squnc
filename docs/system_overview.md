@@ -44,7 +44,7 @@ The two Mapping paths are distinct operations, not a mandatory linear sequence. 
 - Structural identity and parent-reference metadata for inferred relational rows
 - Array-element position tracking through the structural `arrayIndex` column
 - Ordered Import rulesets containing SQL and inference instructions, with transactional execution and structured reports
-- SQL expressions for computed values, data transformations, and aggregate queries
+- SQL expressions for computed values, data transformations, and aggregate queries, including COUNT, SUM, MIN, MAX, and AVG
 - Semantic SQL type validation and runtime numeric safety checks
 - Immutable relational database representation
 - SQL-like DDL, DML, and query support

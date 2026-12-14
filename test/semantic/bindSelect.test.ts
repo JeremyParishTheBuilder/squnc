@@ -20,7 +20,17 @@ import {
   SQL_INTEGER,
   SQL_VARCHAR,
 } from "../../src/types/SqlType.js";
-import { case_, cast, col, count, sum, val } from "../../src/ast/dsl.js";
+import {
+  avg,
+  case_,
+  cast,
+  col,
+  count,
+  max,
+  min,
+  sum,
+  val,
+} from "../../src/ast/dsl.js";
 import { bindQuery } from "../../src/semantic/query.js";
 import type { ExpressionNode } from "../../src/ast/expression/ExpressionNode.js";
 
@@ -2955,6 +2965,119 @@ describe("SemanticAnalyzer::bindSelect", () => {
         { name: "int_total", type: SQL_INTEGER, nullable: true },
         { name: "dec_total", type: SQL_DECIMAL, nullable: true },
       ]);
+    });
+
+    it("derives integer and decimal metadata for MIN and MAX columns", () => {
+      const orders = buildTable({ name: "Orders" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "CountVal",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Price",
+            type: SQL_DECIMAL,
+            nullable: false,
+          }),
+        );
+
+      const database = buildDatabase().addTable(orders);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([
+        min(col("CountVal")).as("min_int"),
+        min(col("Price")).as("min_dec"),
+        max(col("CountVal")).as("max_int"),
+        max(col("Price")).as("max_dec"),
+      ]);
+      builder.from("Orders");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect(result.columns).toMatchObject([
+        { name: "min_int", type: SQL_INTEGER, nullable: true },
+        { name: "min_dec", type: SQL_DECIMAL, nullable: true },
+        { name: "max_int", type: SQL_INTEGER, nullable: true },
+        { name: "max_dec", type: SQL_DECIMAL, nullable: true },
+      ]);
+    });
+
+    it("derives DECIMAL nullable metadata for AVG over integer and decimal columns", () => {
+      const orders = buildTable({ name: "Orders" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "CountVal",
+            type: SQL_INTEGER,
+            nullable: false,
+          }),
+        )
+        .createColumn(
+          createColumnTestSpec({
+            name: "Price",
+            type: SQL_DECIMAL,
+            nullable: false,
+          }),
+        );
+
+      const database = buildDatabase().addTable(orders);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      const builder = new SelectBuilder([
+        avg(col("CountVal")).as("avg_int"),
+        avg(col("Price")).as("avg_dec"),
+      ]);
+      builder.from("Orders");
+
+      const result = bindSelect(semantic, builder.createStatement());
+
+      expect(result.columns).toMatchObject([
+        { name: "avg_int", type: SQL_DECIMAL, nullable: true },
+        { name: "avg_dec", type: SQL_DECIMAL, nullable: true },
+      ]);
+    });
+
+    it("rejects non-numeric columns and untyped NULL for MIN, MAX, and AVG", () => {
+      const users = buildTable({ name: "Users" })
+        .createColumn(
+          createColumnTestSpec({
+            name: "Name",
+            type: SQL_VARCHAR,
+            nullable: true,
+          }),
+        )
+        .addRows([["Alice"]]);
+
+      const database = buildDatabase().addTable(users);
+
+      engine.databases = engine.databases.add(database);
+      engine.beginTx();
+
+      const semantic = createSemantic(database);
+
+      for (const expr of [
+        min(col("Name")),
+        max(col("Name")),
+        avg(col("Name")),
+        min(val(null)),
+        max(val(null)),
+        avg(val(null)),
+      ]) {
+        const builder = new SelectBuilder([expr]);
+        builder.from("Users");
+
+        expect(() => bindSelect(semantic, builder.createStatement())).toThrow();
+      }
     });
   });
 });

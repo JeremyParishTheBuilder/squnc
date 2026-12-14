@@ -63,3 +63,12 @@ export function safeIncrement(a: number): number {
 
   return next;
 }
+
+export function safeDecrement(a: number): number {
+  assertFiniteNumber(a);
+
+  const next = a - 1;
+  assertSafeInteger(next);
+
+  return next;
+}

@@ -185,9 +185,9 @@ The semantic layer supports aggregate expressions as a distinct model from scala
 
 `AggregateProjectionNode` evaluates aggregate projections and produces one result row, including when the input is empty. Each aggregate defines its own empty-input and NULL behavior.
 
-The current implementation supports `COUNT(*)`, `COUNT(expression)`, `SUM(expression)`, and arithmetic composition of aggregate expressions. Scalar expressions outside aggregates must be independent of input rows. Grouped aggregation and `GROUP BY` are not currently supported.
+The current implementation supports `COUNT(*)`, `COUNT(expression)`, `SUM(expression)`, `MIN(expression)`, `MAX(expression)`, `AVG(expression)`, and arithmetic composition of aggregate expressions. Scalar expressions outside aggregates must be independent of input rows. Grouped aggregation and `GROUP BY` are not currently supported.
 
-See the Semantic Module Overview for aggregate resolution and binding details, and the Numeric Semantics document for arithmetic behavior and numeric limitations.
+See the Semantic Module Overview for aggregate resolution and binding details, the Expression and Aggregate Semantics document for aggregate behavior, and the Numeric Semantics document for arithmetic behavior and numeric limitations.
 
 ## DSL
 

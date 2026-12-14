@@ -4,7 +4,18 @@ import {
   createTestPostgresSql,
   freshEngine,
 } from "../utils/engineHelpers.ts";
-import { and, col, count, or, sum, table, val } from "../../src/ast/dsl.ts";
+import {
+  and,
+  avg,
+  col,
+  count,
+  max,
+  min,
+  or,
+  sum,
+  table,
+  val,
+} from "../../src/ast/dsl.ts";
 import {
   SQL_DECIMAL,
   SQL_INTEGER,
@@ -2779,6 +2790,119 @@ describe("Integration::select", () => {
       expect(result!.columns).toMatchObject([
         { name: "total_age", nullable: true },
       ]);
+    });
+
+    it("evaluates MIN, MAX, and AVG over Users ages", () => {
+      const sql = createUsersWithAges([10, 20, 30]);
+
+      const minResult = sql
+        .select([min(col("Age")).as("min_age")])
+        .from("Users")
+        .execute();
+      const maxResult = sql
+        .select([max(col("Age")).as("max_age")])
+        .from("Users")
+        .execute();
+      const avgResult = sql
+        .select([avg(col("Age")).as("avg_age")])
+        .from("Users")
+        .execute();
+
+      expect(minResult!.rows).toEqual([{ index: 0, values: [10] }]);
+      expect(maxResult!.rows).toEqual([{ index: 0, values: [30] }]);
+      expect(avgResult!.rows).toEqual([{ index: 0, values: [20] }]);
+    });
+
+    it("composes MIN, MAX, AVG, and COUNT in arithmetic expressions", () => {
+      const sql = createUsersWithAges([10, 20, 30]);
+
+      const minPlusMax = sql
+        .select([
+          min(col("Age"))
+            .add(max(col("Age")))
+            .as("min_plus_max"),
+        ])
+        .from("Users")
+        .execute();
+      const avgTimesTwo = sql
+        .select([avg(col("Age")).multiply(2).as("avg_times_two")])
+        .from("Users")
+        .execute();
+      const avgPlusCount = sql
+        .select([avg(col("Age")).add(count("*")).as("avg_plus_count")])
+        .from("Users")
+        .execute();
+
+      expect(minPlusMax!.rows).toEqual([{ index: 0, values: [40] }]);
+      expect(avgTimesTwo!.rows).toEqual([{ index: 0, values: [40] }]);
+      expect(avgPlusCount!.rows).toEqual([{ index: 0, values: [23] }]);
+    });
+
+    it("evaluates AVG with a WHERE filter", () => {
+      const sql = createUsersWithAges([10, 20, 30]);
+
+      const result = sql
+        .select([avg(col("Age")).as("filtered_avg")])
+        .from("Users")
+        .where(col("Age").gt(18))
+        .execute();
+
+      expect(result!.rows).toEqual([{ index: 0, values: [25] }]);
+    });
+
+    it("divides by non-NULL count rather than total rows in AVG", () => {
+      const sql = createUsersWithAges([10, null, 20, 30]);
+
+      const result = sql
+        .select([avg(col("Age")).as("avg_age")])
+        .from("Users")
+        .execute();
+
+      expect(result!.rows).toEqual([{ index: 0, values: [20] }]);
+    });
+
+    it("returns null for empty table or all-NULL Age column with MIN, MAX, and AVG", () => {
+      const emptySql = createUsersWithAges([]);
+
+      expect(
+        emptySql
+          .select([min(col("Age"))])
+          .from("Users")
+          .execute()!.rows,
+      ).toEqual([{ index: 0, values: [null] }]);
+      expect(
+        emptySql
+          .select([max(col("Age"))])
+          .from("Users")
+          .execute()!.rows,
+      ).toEqual([{ index: 0, values: [null] }]);
+      expect(
+        emptySql
+          .select([avg(col("Age"))])
+          .from("Users")
+          .execute()!.rows,
+      ).toEqual([{ index: 0, values: [null] }]);
+
+      const allNullSql = createUsersWithAges([null, null]);
+
+      expect(
+        allNullSql
+          .select([min(col("Age"))])
+          .from("Users")
+          .execute()!.rows,
+      ).toEqual([{ index: 0, values: [null] }]);
+      expect(
+        allNullSql
+          .select([max(col("Age"))])
+          .from("Users")
+          .execute()!.rows,
+      ).toEqual([{ index: 0, values: [null] }]);
+      expect(
+        allNullSql
+          .select([avg(col("Age"))])
+          .from("Users")
+          .execute()!.rows,
+      ).toEqual([{ index: 0, values: [null] }]);
     });
   });
 });

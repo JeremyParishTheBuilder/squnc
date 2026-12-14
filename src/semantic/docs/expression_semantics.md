@@ -79,6 +79,28 @@ NULL values are ignored. If the input is empty or every evaluated argument is NU
 
 The SUM argument may itself be a scalar expression, subject to the normal expression type rules.
 
+### MIN and MAX
+
+`MIN(expression)` returns the smallest non-NULL value produced by its scalar argument. `MAX(expression)` returns the largest non-NULL value.
+
+Both functions currently require a numeric SQL type. Nonnumeric arguments are rejected during semantic resolution.
+
+NULL values are ignored. If the input is empty or every evaluated argument is NULL, both functions return NULL. Their results are therefore nullable.
+
+The result SQL type is the same as the argument's SQL type.
+
+### AVG
+
+`AVG(expression)` calculates the arithmetic mean of the non-NULL values produced by its scalar argument.
+
+The argument must have a numeric SQL type. Nonnumeric arguments are rejected during semantic resolution.
+
+NULL values are ignored. If the input is empty or every evaluated argument is NULL, `AVG` returns NULL. Its result is therefore nullable.
+
+The result SQL type is `DECIMAL`.
+
+The average is calculated from the sum of the non-NULL values divided by the number of non-NULL values. Its runtime numeric behavior follows the numeric semantics described in [Numeric Semantics](./numeric_semantics.md).
+
 ### Aggregate Expression Composition
 
 Aggregate expressions can be composed with arithmetic operations and with other aggregate expressions.
